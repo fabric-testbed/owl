@@ -282,7 +282,7 @@ sender                                        reflector
 ```
 
 - Probes are 16-byte UDP payloads, optionally padded with `-s`. Reports are 24 bytes.
-  The wire format is documented in [`owl/packets.py`](owl/packets.py).
+  [docs/wire-format.md](docs/wire-format.md) describes the packet format byte by byte.
 - The sender's TX timestamp comes back on the socket's error queue tagged with a
   per-socket counter (`SOF_TIMESTAMPING_OPT_ID`). That lets owl match timestamps to
   probes even when they arrive out of order.
