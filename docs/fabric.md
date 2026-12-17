@@ -2,6 +2,8 @@
 
 *Last updated 2026-12-17.* How to measure one-way latency between FABRIC VMs: create the slice, set up PTP on each VM, check the clocks, then run owl. Why each step matters is in [clock-chain.md](clock-chain.md).
 
+**Prefer a notebook?** [examples/fabric_two_node.ipynb](../examples/fabric_two_node.ipynb) runs all of these steps for two VMs in FABRIC's JupyterHub. To get it there, run `git clone -b owl2 https://github.com/fabric-testbed/owl.git` in a JupyterHub terminal and open the notebook from the `owl/examples` folder.
+
 Tested with `default_ubuntu_22` (kernel 5.15) and `NIC_Basic` interfaces (ConnectX VFs) on FABNetv4 and FABNetv6. Other images and NIC types haven't been tried yet.
 
 ## What you need
@@ -127,7 +129,7 @@ node.execute("(sudo setsid nohup owl reflect --iface enp7s0 --iface enp8s0 "
              "> /tmp/owl-reflect.log 2>&1 < /dev/null &)")
 ```
 
-Stop it with `sudo pkill -f '[o]wl reflect'`. The brackets keep the pattern from also matching the shell that runs `pkill`.
+Stop it with `sudo pkill -f '^python3 .*owl reflect'`. The pattern matches only the owl process itself, not a shell whose command line happens to mention `owl reflect`.
 
 | Option | Meaning |
 |---|---|

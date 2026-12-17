@@ -43,7 +43,7 @@ owl/
 ├── cli.py       # argparse: `owl ping`, `owl reflect`, `owl daemon`
 └── __main__.py  # python -m owl
 tests/           # unittest: test_packets.py, test_config.py, test_sinks.py, test_clockcheck.py, test_build.py (portable); test_loopback.py, test_daemon.py (Linux)
-examples/        # owl-daemon.json example config
+examples/        # owl-daemon.json example config; fabric_two_node.ipynb: user notebook following docs/fabric.md (two VMs, PTP, owl ping both ways; not a test)
 scripts/         # build_pyz.py: zipapp build
 contrib/         # owl.service: hardened systemd unit (runs /opt/owl/owl.pyz with /etc/owl/owl.json; no ProtectClock/PrivateDevices, they'd block /dev/ptp*)
 docs/            # clock-chain.md: which clocks a measurement depends on (FABRIC host/ptp_kvm/VF PHC), where timestamps are taken, failure modes; keep it current when clock handling changes. wire-format.md: probe/report layout and flags; keep it in step with packets.py. fabric.md: user guide for FABRIC (slice, PTP playbook, clock check, owl ping)

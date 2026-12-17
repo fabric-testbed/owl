@@ -1,14 +1,15 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-16 (third FABRIC run; see "Where we left off")
+**Last updated:** 2026-12-17 (fourth FABRIC run, user notebook; see "Where we left off")
 
-## Where we left off (2026-12-16)
+## Where we left off (2026-12-17)
 
 **State.**
 - The code on `owl2` is unchanged since `53eb30f`, the version tested on FABRIC on 2026-12-16. Later commits are docs and `dev/` tooling.
 - **Phase 1 and the code of Phase 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 51 tests pass in Linux containers on Python 3.9 and 3.13.
 - **FABRIC is back.** The two-node test passed on 2026-12-16. What's left of Phase 2 is the bad-clock test and the 3-node InfluxDB test.
+- **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
 **Next on FABRIC:**
@@ -21,7 +22,8 @@
 - **Phase 3 API and dashboard:** can be built locally against a Docker InfluxDB fed by local daemons, as in the sink test.
 
 **Notes for the next session:**
-- **Notebook:** edit `dev/make_two_node_notebook.py` and regenerate; dry-run with `dev/nbharness` (see `dev/README.md`).
+- **Test notebook:** edit `dev/make_two_node_notebook.py` and regenerate; dry-run with `dev/nbharness` (see `dev/README.md`).
+- **User notebook:** `examples/fabric_two_node.ipynb` has no generator; edit it directly. Keep it in step with `docs/fabric.md`.
 - **Clocks:** `docs/clock-chain.md` explains the clock chain and is the reference for anything clock-related.
 - **Commits:** GPG-signed (`-S`). When the user says "commit and push", Claude runs it (the key is usually cached).
 
@@ -285,6 +287,33 @@ Same notebook and image, owl at `53eb30f`, PTP services running on both VMs. Raw
 - **Don't install Ubuntu's `linuxptp` package before the playbook.** The playbook then skips installing gcc/make, its linuxptp 4.4 build fails, and no `phc2sys` units are created.
 - **FABlib pitfall:** `node.execute(timeout=N)` runs `sudo timeout N <cmd>`, which breaks commands that start with a shell builtin such as `cd`.
 - **Image:** `default_ubuntu_22` works with the playbook. This partly settles the image question in "Still open".
+
+### Fourth FABRIC run (2026-12-17): TOKY ↔ AMST, user notebook
+
+First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from `owl2`; code unchanged since `53eb30f`). Screenshots only, no raw results saved. owl-0 at TOKY, owl-1 at AMST.
+
+**Clocks:** after the regex fix below, all six `phc2sys` clocks were synchronized: rms 13–185 ns, max 23–323 ns from `ptp_kvm`.
+
+**`owl ping`, hw, 20 probes per row, all 80 ok:**
+
+| | owl min | owl median | rtt min |
+|---|---|---|---|
+| FABNetv4 TOKY→AMST | 135.474 ms | 135.517 ms | 262.858 ms |
+| FABNetv4 AMST→TOKY | 127.292 ms | 127.305 ms | 262.859 ms |
+| FABNetv6 TOKY→AMST | 135.460 ms | 135.517 ms | 271.022 ms |
+| FABNetv6 AMST→TOKY | 135.457 ms | 135.463 ms | 271.016 ms |
+
+- **A real route asymmetry on FABNetv4:** AMST→TOKY is 8.17 ms shorter than on FABNetv6, while TOKY→AMST matches FABNetv6 to 14 µs. The clocks aren't the cause:
+  - FABNetv6 between the same VMs agrees to 1.5 µs, and every clock on a VM follows the same `ptp_kvm`.
+  - The FABNetv4 round trip is shorter by the same 8.16 ms, and a round trip is timed on one VM only, so no clock offset can change it.
+- **This is the first observed case of what one-way latency is for:** ping would only have shown a round trip 8 ms shorter.
+- **rtt − sum** (the reflectors' turnaround) was 92–99 µs. TOKY↔AMST is the longest pair tested so far.
+
+**Notebook bugs found and fixed in this run:**
+- **The clock check's regex missed padded numbers.** `phc2sys` prints `rms %4.0f max %4.0f`, so values under 1000 ns have extra spaces. The cell then showed "no summary yet" for the good clocks, and stale start-up lines for the rest.
+- **The direction check called a half difference over 1 ms "the clocks disagree".** It now compares the networks: when the other network between the same VMs is symmetric, it reports route asymmetry.
+
+**Consequence for Phase 3:** the dashboard must not flag large direction differences as clock faults. Clock health comes from the clock check (`ptp_ok`), not from comparing the two directions. Showing the per-direction difference next to the clock state makes asymmetric routes visible.
 
 ## Phase 2 implementation notes (2026-11-25)
 
