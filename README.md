@@ -9,6 +9,10 @@ It was built for the [FABRIC testbed](https://fabric-testbed.net/) but has no
 FABRIC-specific code. It uses only the Python standard library, so there is
 nothing to install besides Python 3.9+.
 
+**On FABRIC?** Start with [docs/fabric.md](docs/fabric.md): it walks through
+creating the slice, setting up PTP on the VMs (which owl needs), checking the
+clocks, and running owl.
+
 > **Status:** owl2 rewrite in progress (branch `owl2`). `owl ping`,
 > `owl reflect` and `owl daemon` (JSON Lines and InfluxDB output, per-peer
 > summaries, clock-health check) work, as a single file under systemd. Next is a
@@ -21,7 +25,8 @@ nothing to install besides Python 3.9+.
 - **Python 3.9 or newer.**
 - **Synchronized clocks on both hosts.** One-way latency is only as accurate as
   the clock agreement between sender and receiver. In practice this means PTP
-  (`ptp4l` / `phc2sys`). owl does not synchronize clocks itself.
+  (`ptp4l` / `phc2sys`). owl does not synchronize clocks itself. On FABRIC, see
+  [docs/fabric.md](docs/fabric.md).
 - **For hardware timestamps (`--clock hw`, the default):** a NIC that supports
   them (check with `ethtool -T <iface>`), plus root or `CAP_NET_ADMIN` so owl can
   tell the NIC to timestamp all packets.
