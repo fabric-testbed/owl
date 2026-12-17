@@ -1,7 +1,29 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-11-25 (Phase 2: systemd unit and zipapp)
+**Last updated:** 2026-12-16 (third FABRIC run; see "Where we left off")
+
+## Where we left off (2026-12-16)
+
+**State.**
+- The code on `owl2` is unchanged since `53eb30f`, the version tested on FABRIC on 2026-12-16. Later commits are docs and `dev/` tooling.
+- **Phase 1 and the code of Phase 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 51 tests pass in Linux containers on Python 3.9 and 3.13.
+- **FABRIC is back.** The two-node test passed on 2026-12-16. What's left of Phase 2 is the bad-clock test and the 3-node InfluxDB test.
+- **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
+
+**Next on FABRIC:**
+1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
+2. **Bad-clock test of the daemon's clock check.** Only the healthy case has been seen on FABRIC. Either include a VM whose PTP fails (CLEM did; cause still unknown), or stop `phc2sys@<iface>` on one VM and step its NIC clock. Expect NOT SYNCHRONIZED in that VM's log and `ptp_ok=false` in both directions.
+3. **Three-node test with InfluxDB** (the last Phase 2 item): three daemons, all six directions, and stopping InfluxDB for a few minutes. Open: which InfluxDB the VMs should write to. They reach it outbound over the management NIC, IPv6/NAT64.
+
+**Can be done without FABRIC:**
+- **Dashboard:** collect colleagues' feedback on the mockup, then settle its open questions (auth: FABRIC token or API keys; host; rate limits; retention; map or no map).
+- **Phase 3 API and dashboard:** can be built locally against a Docker InfluxDB fed by local daemons, as in the sink test.
+
+**Notes for the next session:**
+- **Notebook:** edit `dev/make_two_node_notebook.py` and regenerate; dry-run with `dev/nbharness` (see `dev/README.md`).
+- **Clocks:** `docs/clock-chain.md` explains the clock chain and is the reference for anything clock-related.
+- **Commits:** GPG-signed (`-S`). When the user says "commit and push", Claude runs it (the key is usually cached).
 
 This document supersedes `.claude/owl-redesign-plan.md` (2026-04) as the top-level plan. That file is still the detailed reference for the measurement core (socket setup, event loop, `MSG_ERRQUEUE` handling, hardware-timestamp filter). owl2 keeps that core and changes everything around it. Where the two conflict, this file wins.
 
@@ -68,7 +90,12 @@ These come from exploring fabrictestbed-extensions, ControlFramework, Measuremen
   - Probe interval 5 s.
   - Raw samples kept about 7 days; 1-minute summaries kept indefinitely.
   - FABNetv4 only at first; FABNetv6 later. The tool supports both from day one.
-- **API:** public and read-only, with rate limiting. It runs as Flask routes under `/api/v1` on the Dash server (`app.server`), so there is one deployable unit.
+- **API:** read-only, with rate limiting. It runs as Flask routes under `/api/v1` on the Dash server (`app.server`), so there is one deployable unit.
+  - *Revised 2026-11-25:* the API requires a token (proposal: the user's FABRIC token, as FABlib uses; not decided). The dashboard pages, including Health, stay public; the dashboard calls the API server-side.
+  - Endpoints and response shapes are drafted in the dashboard design mockup (Design canvas "FABRIC Latency Dashboard", API page): `/latest`, `/latency`, `/matrix`, `/sites`, `/health`.
+    - Sites are site codes; latencies are `_ms`; times are RFC 3339 UTC or relative (`-24h`).
+    - Every latency carries `ptp_ok`.
+    - Errors are 400/401/404/429 with `{error, detail}`.
 - **InfluxDB:** stay on self-hosted v2. Only the API's query module would change for a future v3 move.
 - **Hosting:**
   - API and dashboard run on the InfluxDB host.
@@ -230,6 +257,27 @@ Same notebook and image, owl at `0a61f76`, plus a TX timestamp diagnostic that s
 - The hw runs still completed: A→B 903.93 ms, B→A −858.55 ms. The verdict said BROKEN. The apparent offset (881.24 ms) matches the clock check's PHC offset (0.8815 s), and sum vs rtt still agreed (turnaround 0.28 ms), because the offset cancels in the sum. That validates both the clock check and the verdict logic.
 - `ptp_capable` therefore does not guarantee working PTP on a given VM. The notebook now prints the `phc2sys` status, journal and playbook errors when the service isn't running, and warns before measuring. The Phase 3 slice manager must check the clocks itself and treat a failed site as down.
 
+### Third FABRIC run (2026-12-16): FIU ↔ UCSD
+
+Same notebook and image, owl at `53eb30f`, PTP services running on both VMs. Raw results: `owl2_two_node_FIU_UCSD_20261216T221430Z.json` (not in the repo).
+
+**`owl ping`: 400/400 probes ok,** all four verdicts PLAUSIBLE. Medians:
+
+| | FIU→UCSD hw | UCSD→FIU hw | FIU→UCSD sw | UCSD→FIU sw |
+|---|---|---|---|---|
+| IPv4 | 33.4717 ms | 33.4704 ms | 33.4936 ms | 33.4977 ms |
+| IPv6 | 33.4731 ms | 33.4702 ms | 33.4930 ms | 33.4958 ms |
+
+- **`--clock sw` works end to end on mlx5 VFs.** It reads 20–27 µs higher than hw, with about 5 µs of jitter; hw jitter is under 0.5 µs (first probe excluded).
+- **Clocks (notebook check):** system clock vs `ptp_kvm` 0.41–0.47 µs, NIC PHC vs system clock 0.42–0.64 µs, drift under 0.1 ppm.
+- **Clock agreement:** the hw directions differ by 1.3–2.9 µs, so the apparent offset is under 1.5 µs.
+- **First probe of a hw run can be slow:** in 3 of the 4 hw runs, seq 0 had a one-way latency 0.86–0.91 ms above the median. The delay is between the two NIC timestamps, so it is not owl or the sending kernel. Cause not established (a first-packet slow path in the host or network is one guess). It accounts for nearly all of those runs' avg − min and mdev, so prefer min or median for short runs. The daemon's first window did not show it.
+
+**Daemon: 240/240 probes ok** over 60 s in hw mode, nothing dropped, summaries both ways for IPv4 and IPv6.
+- The clock check found both VFs' PHCs, read `/dev/ptp_kvm`, and reported OK (worst logged offset 0.7 µs). `ptp_ok` was true in all 28 summaries, which needs the local and the remote verdict, so the report flags work between VMs.
+- Over the minute, the IPv4 medians moved by +1.2 µs one way and −1.2 µs the other: the clocks moving relative to each other, not the path.
+- **Not tested:** a clock that is actually bad.
+
 **Consequences for later phases:**
 - **`--clock hw` stays the default and is the FABRIC mode.** Its timebase there is UTC.
 - **Clock-health guard (Phase 2):** judge each dataplane NIC's PHC and `CLOCK_REALTIME` against `/dev/ptp_kvm` when it exists (against each other otherwise), as the notebook's clock check does since 2026-11-25. Offsets should be within a few µs and drift under 1 ppm (drift over 5 s is noise below ~0.2 ppm). Mark samples `ptp_ok=false` otherwise. Losing `phc2sys@<iface>` silently corrupts hw data, and that was the first failure seen here.
@@ -293,13 +341,14 @@ Same notebook and image, owl at `0a61f76`, plus a TX timestamp diagnostic that s
 - [x] `owl ping` (per-probe output, summary, `--json`) and `owl reflect`. Loopback tests pass with software timestamps on Linux, Python 3.9, IPv4 and IPv6 (2026-11-24)
 - [x] Two-node hardware test on FABRIC, over FABNetv4 and FABNetv6. Notebook: `dev/fabric_two_node_test.ipynb`. **hw passes; sw has no TX timestamps on mlx5 VFs.** See "FABRIC two-node hardware test results" (2026-11-24).
 - [x] `--clock sw` on drivers without software TX timestamps: sw mode uses `SOF_TIMESTAMPING_TX_SCHED`, which works on FABRIC's mlx5 VFs. See "Second FABRIC run" (2026-11-25)
-- [ ] Rerun the two-node test with PTP working on both VMs to confirm `--clock sw` end to end on FABRIC
+- [x] Rerun the two-node test with PTP working on both VMs to confirm `--clock sw` end to end on FABRIC (2026-12-16). See "Third FABRIC run"
 
 ### Phase 2: owl daemon (this repo)
 - [x] JSON config with labels; the daemon event loop; counters; `jsonl` sink (2026-11-25). See "Phase 2 implementation notes"
 - [x] Sinks: stdout/jsonl, `http-lineprotocol` with a bounded retry buffer (2026-11-25). Verified against a real InfluxDB 2.7 with an 8 s outage: all 297 probes stored once, in order
 - [x] Per-peer summaries; clock-health guard (`ptp_ok`), with the peer's verdict carried in report flags (2026-11-25)
-- [ ] Validate the clock check on FABRIC: the notebook's new daemon section (phc_index ioctl on mlx5 VFs, `/dev/ptp_kvm` reads, flags between two VMs; ideally once with a broken-PTP VM)
+- [x] Validate the clock check on FABRIC with healthy clocks: phc_index ioctl on mlx5 VFs, `/dev/ptp_kvm` reads, flags between two VMs (2026-12-16)
+- [ ] Validate the clock check on FABRIC with a bad clock on one VM: NOT SYNCHRONIZED in its log, `ptp_ok=false` both ways
 - [x] systemd unit, zipapp build, README (2026-11-25). Tested under real systemd (Debian 12 container): config check, start, journal, clean stop, bad-config failure
 - [ ] 3-node test with InfluxDB, including an outage test
 
@@ -308,7 +357,7 @@ Same notebook and image, owl at `0a61f76`, plus a TX timestamp diagnostic that s
 - [ ] Slice manager `reconcile` plus `sites.json` publishing
 - [ ] InfluxDB buckets, retention and write-only token
 - [ ] API routes (`/sites`, `/latest`, `/latency`, `/matrix`), parameterized queries, rate limiting
-- [ ] Dashboard refactor onto the API; matrix/map view; on-demand form
+- [ ] Dashboard refactor onto the API; matrix/map view; on-demand form. Tentative design (2026-11-25): `latency-dashboard/.claude/dashboard-redesign-plan.md` (Overview with an all-pairs median/asymmetry/loss matrix, Pair, public Health, API reference) and its mockup sources in `.claude/dashboard-mockup-2026-11-25/`
 - [ ] Legacy backfill script
 
 ### Phase 4: integration and cleanup
