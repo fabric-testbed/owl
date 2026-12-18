@@ -135,7 +135,7 @@ def doctored(part, nic_fault):
     p["offsets"]["fault"][moved] += STEP
     if nic_fault:
         p["logs"][B] += ("\nowl daemon: clock check: NOT SYNCHRONIZED, records marked ptp_ok=false: "
-                         "/dev/ptp1 (veth-nsb) is -1.000 ms from /dev/ptp_kvm\nowl daemon: clock check: OK (worst offset 0.2 µs)")
+                         "/dev/ptp1 (veth-nsb) is 1.000 ms ahead of /dev/ptp_kvm\nowl daemon: clock check: OK (worst offset 0.2 µs)")
         p["records"].append({"type": "stats", "vm": B, "time_ns": (f0 + f1) // 2 + int(ns["SETTLE_S"] * 1e9) // 2,
                              "clock_ok": False, "clock_offset_ns": -STEP})
         p["records"].append({"type": "summary", "vm": A, "time_ns": f0, "src_label": A, "dst_label": B, "af": 4,

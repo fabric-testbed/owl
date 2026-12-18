@@ -6,8 +6,8 @@
 ## Where we left off (2026-12-18)
 
 **State.**
-- The code on `owl2` is unchanged since `53eb30f`, the version tested on FABRIC on 2026-12-16. Later commits are docs and `dev/` tooling.
-- **Phase 1 and the code of Phase 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 51 tests pass in Linux containers on Python 3.9 and 3.13.
+- The code on `owl2` is the version tested on FABRIC (`53eb30f`, unchanged through `76ca8ef`), plus one log-message fix (2026-12-18): the clock check says whether a clock is ahead or behind. Other later commits are docs and `dev/` tooling.
+- **Phase 1 and the code of Phase 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 52 tests pass in Linux containers on Python 3.9 and 3.13.
 - **FABRIC is back.** The two-node test passed on 2026-12-16, and the bad-clock test on 2026-12-18. What's left of Phase 2 is the 3-node InfluxDB test.
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
@@ -333,7 +333,7 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - Nothing was flagged: 492 of 492 probes had `ptp_ok=true`, and every latency moved under 1 µs. This confirms that hw mode doesn't depend on the system clock, and that judging each clock against `ptp_kvm` keeps a bad system clock from being blamed on the NIC.
 
 **Noted:**
-- **The log's sign reads backwards.** The offset is `ptp_kvm` − clock, so a clock 1 ms *ahead* is logged as "-1.001 ms from /dev/ptp_kvm".
+- **The log's sign read backwards.** The offset is `ptp_kvm` − clock, so a clock 1 ms *ahead* was logged as "-1.001 ms from /dev/ptp_kvm". Fixed the same day: it now says "is 1.001 ms ahead of /dev/ptp_kvm". The stats field `clock_offset_ns` keeps the `ptp_kvm` − clock sign.
 - **Healthy clocks during the run:** both VMs' NIC clocks stayed within about 2 µs of `ptp_kvm`, and IPv6 latencies drifted by about ±1.9 µs in opposite directions. That's the two VMs' clocks moving relative to each other, as on FIU ↔ UCSD.
 
 ## Phase 2 implementation notes (2026-11-25)

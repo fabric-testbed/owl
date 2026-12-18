@@ -48,7 +48,14 @@ class TestGuard(unittest.TestCase):
         self.assertTrue(g.check())
         self.assertEqual(len(logs), 3, logs)  # OK, NOT SYNCHRONIZED, OK again
         self.assertIn("NOT SYNCHRONIZED", logs[1])
-        self.assertIn("/dev/ptp0 (ens7) is +880.000 ms", logs[1])
+        # The offset is ptp_kvm - clock: positive means the clock is behind
+        self.assertIn("/dev/ptp0 (ens7) is 880.000 ms behind /dev/ptp_kvm", logs[1])
+
+    def test_clock_ahead_is_logged_as_ahead(self):
+        # The FABRIC bad-clock test (2026-12-18): a NIC clock stepped 1 ms ahead measures -1.001 ms
+        g, logs = self.guard_with([300, -1_000_700])
+        self.assertFalse(g.check())
+        self.assertIn("/dev/ptp0 (ens7) is 1.001 ms ahead of /dev/ptp_kvm", logs[-1])
 
     @unittest.skipIf(clockcheck.os.path.exists(clockcheck.PTP_KVM), "this host has /dev/ptp_kvm")
     def test_sw_without_ptp_kvm_is_disabled(self):

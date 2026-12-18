@@ -160,7 +160,9 @@ class ClockGuard:
             if off is not None:
                 self.offsets[name] = off
                 if not healthy(off, self.max_offset_ns):
-                    bad.append(f"{name} is {off / 1e6:+.3f} ms from {self.reference[0]}")
+                    # off is reference - clock, so a negative offset means the clock is ahead
+                    side = "ahead of" if off < 0 else "behind"
+                    bad.append(f"{name} is {abs(off) / 1e6:.3f} ms {side} {self.reference[0]}")
         ok = not bad
         if ok != self.ok:
             if ok:
