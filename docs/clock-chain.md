@@ -1,6 +1,6 @@
 # OWL Clock Chain
 
-*Last updated 2026-12-16.* Which clocks a one-way latency number on a FABRIC VM depends on, who keeps each one right, what can go wrong, and what owl2 does about it.
+*Last updated 2026-12-17.* Which clocks a one-way latency number on a FABRIC VM depends on, who keeps each one right, what can go wrong, and what owl2 does about it.
 
 **Contents**
 1. [Why one-way latency needs synchronized clocks](#1-why-one-way-latency-needs-synchronized-clocks)
@@ -168,7 +168,8 @@ The danger is mixing the two timescales, which shows up as an error of about 37 
 
 From the `v1-final` code:
 
-- **Sender** (`owl_sender.py`): it finds the device that `phc2sys … -c CLOCK_REALTIME` uses as its source, which is `ptp_kvm`, the host's clock. It reads that device from Python just before `sendto()` and puts the time in the payload. If the lookup fails, it uses `time.time_ns()`, the VM system clock.
+- **Sender** (`owl_sender.py`): it finds the device that `phc2sys … -c CLOCK_REALTIME` uses as its source, which is `ptp_kvm`, the host's clock. It reads that device from Python just before `sendto()` and puts the time in the payload. If no such `phc2sys` is running, it exits. Only `--sys-clock` uses `time.time_ns()`, the VM system clock, rounded to a few hundred ns by the conversion to a float.
+  - **Possibly the system clock without saying so (not confirmed).** `find_ptp_device_name` searches the whole `ps -ef` output and takes the *last* `-s` in it as the start of the device name. If the `phc2sys@<iface>` process, which also has `-s`, is listed after the `CLOCK_REALTIME` one (usually meaning it has the higher PID), the name comes out empty. v1 then uses `time.time_ns()`, after printing "Using PTP device". Whether this happened on a given VM depends on the order its services started.
 - **Receiver** (`owl_capturer.py`): `tcpdump -j adapter_unsynced` records the raw *hardware* RX timestamp, which comes from the receiver's VF clock.
 
 ```
