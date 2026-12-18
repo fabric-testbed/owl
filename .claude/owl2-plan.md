@@ -8,14 +8,14 @@
 **State.**
 - The code on `owl2` is the version tested on FABRIC (`53eb30f`, unchanged through `76ca8ef`), plus three small fixes from 2026-12-18. The clock check says whether a clock is ahead or behind. The http sink counts a 2xx other than 204 as dropped and logs it once. `owl daemon --check` fails on a missing or empty `token_file`. Other later commits are docs and `dev/` tooling.
 - **Phases 1 and 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 54 tests pass in Linux containers on Python 3.9 and 3.13.
-- **FABRIC tests:** the two-node test passed on 2026-12-16, and the bad-clock and three-node InfluxDB tests on 2026-12-18. One confirmation run of the final InfluxDB notebook is pending.
+- **FABRIC tests:** the two-node test passed on 2026-12-16, and the bad-clock and three-node InfluxDB tests on 2026-12-18, including a confirmation run of the final InfluxDB notebook (13 of 13).
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
 **Next on FABRIC:**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
 2. ~~Bad-clock test of the daemon's clock check.~~ Done 2026-12-18 (UCSD ↔ RUTG, `dev/fabric_bad_clock_test.ipynb`): all 22 checks passed. See "Bad-clock test".
-3. ~~Three-node test with InfluxDB.~~ Done 2026-12-18 (FIU, HAWI, TOKY, `dev/fabric_influx_test.ipynb`), writing to the self-hosted InfluxDB the latency dashboard uses (v2.7.10), in test buckets `owl_test_raw` and `owl_test_1m`. **Decided (2026-12-18):** test against that server, because that's where production data goes and other apps rely on it. Every delivery check passed on the second run. See "InfluxDB test". **Pending:** the user runs the final notebook once more on a new slice before moving on.
+3. ~~Three-node test with InfluxDB.~~ Done 2026-12-18 (FIU, HAWI, TOKY, `dev/fabric_influx_test.ipynb`), writing to the self-hosted InfluxDB the latency dashboard uses (v2.7.10), in test buckets `owl_test_raw` and `owl_test_1m`. **Decided (2026-12-18):** test against that server, because that's where production data goes and other apps rely on it. Every delivery check passed on the second run. See "InfluxDB test". The final notebook (`929a7ac`) then passed 13 of 13 on a new slice (AMST, CLEM, NCSA).
 
 **Can be done without FABRIC:**
 - **Dashboard:** collect colleagues' feedback on the mockup, then settle its open questions (auth: FABRIC token or API keys; host; rate limits; retention; map or no map).
@@ -346,6 +346,8 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - All six sinks logged "delivery failing" 20–40 s after the block (posts every 10 s, 10 s timeout), and "delivering again" within about 60 s of the unblock (the longest backoff). The backlog grew by 53 lines a minute per VM, to 264, and drained at once. Nothing was dropped. All three daemons stopped within a second.
 - **Two real clock excursions, flagged as designed:** FIU's `enp8s0` PHC 20 µs behind `ptp_kvm`, and HAWI's `enp8s0` 11 µs behind, each for one 10 s check (limit 10 µs). 32 answered probes were marked `ptp_ok=false`; their latencies were within the paths' normal ±20–30 µs spread. As in the bad-clock test, the per-VM verdict also flagged IPv4 probes. The notebook now reports the clock check as information, not PASS/FAIL.
 
+**Confirmation run with the final notebook (owl `929a7ac`, AMST, CLEM, NCSA): 13 of 13 checks passed.** InfluxDB held 2171 of 2171 probes, 192 of 192 summaries and 48 of 48 stats; no probe was lost, no clock was flagged, the backlog peaked at 264 lines per VM and drained, and all three daemons stopped at once. All three sites have IPv6 management (the blocked sinks logged "Network is unreachable" for IPv4, like HAWI), so this run didn't exercise the `gai.conf` fix; the second FIU/HAWI/TOKY run did. Raw results: `owl2_influx_AMST_CLEM_NCSA_20261218T214342Z.json`.
+
 **Found on the way:**
 - **A dead IPv6 default route at sites with IPv4-only management (FIU, TOKY).** The only IPv6 default route comes from the FABNetv6 router's advertisement (`proto ra`), and it doesn't lead outside FABRIC. The InfluxDB host has an AAAA record, so Python tried IPv6 first and every POST hung for the 10 s timeout before using IPv4. Data arrived anyway, but the shutdown deadline (5 s + timeout + 1 s) ran out on TOKY, which lost its last 5 lines ("5 lines not delivered at shutdown"; 2168 of 2172 probes and 47 of 48 stats in the first run). HAWI, with IPv6 management and no IPv4 route, was fine. **Fix:** `precedence ::ffff:0:0/96 100` in `/etc/gai.conf` (try IPv4 first). It's safe where management is IPv6, because IPv4 fails at once there. Python's `urllib` went from 30 s to 0.13–0.47 s. Now in the notebook's install step and in `docs/fabric.md`. **The production VMs (Phase 3) need it too.**
 - **A trailing slash in the URL** (`…:8086/`) made `…:8086//api/v2/write`, which InfluxDB 2.7.10 answers with its web UI and **200**, storing nothing. owl counted that as delivered. Fixed: the sink now treats a 2xx other than 204 as dropped and logs it once, and the notebook removes a trailing slash.
@@ -415,7 +417,7 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - [x] Validate the clock check on FABRIC with healthy clocks: phc_index ioctl on mlx5 VFs, `/dev/ptp_kvm` reads, flags between two VMs (2026-12-16)
 - [x] Validate the clock check on FABRIC with a bad clock on one VM: NOT SYNCHRONIZED in its log, `ptp_ok=false` both ways (2026-12-18). See "Bad-clock test"
 - [x] systemd unit, zipapp build, README (2026-11-25). Tested under real systemd (Debian 12 container): config check, start, journal, clean stop, bad-config failure
-- [x] 3-node test with InfluxDB, including an outage test (2026-12-18, FIU/HAWI/TOKY). See "InfluxDB test". A confirmation run of the final notebook is pending
+- [x] 3-node test with InfluxDB, including an outage test (2026-12-18, FIU/HAWI/TOKY; confirmed with the final notebook on AMST/CLEM/NCSA). See "InfluxDB test"
 
 ### Phase 3: FABRIC service (dashboard repo)
 - [ ] Copy this plan into that repo's `.claude/`
