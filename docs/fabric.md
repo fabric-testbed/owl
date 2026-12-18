@@ -1,6 +1,6 @@
 # Running owl on FABRIC
 
-*Last updated 2026-12-17.* How to measure one-way latency between FABRIC VMs: create the slice, set up PTP on each VM, check the clocks, then run owl. Why each step matters is in [clock-chain.md](clock-chain.md).
+*Last updated 2026-12-18.* How to measure one-way latency between FABRIC VMs: create the slice, set up PTP on each VM, check the clocks, then run owl. Why each step matters is in [clock-chain.md](clock-chain.md).
 
 **Prefer a notebook?** [examples/fabric_two_node.ipynb](../examples/fabric_two_node.ipynb) runs all of these steps for two VMs in FABRIC's JupyterHub. To get it there, run `git clone -b owl2 https://github.com/fabric-testbed/owl.git` in a JupyterHub terminal and open the notebook from the `owl/examples` folder.
 
@@ -217,6 +217,23 @@ Each probe record has `seq`, `status` (`ok`, `lost`, `no_tx_ts`, `no_rx_ts` or `
 
 `owl daemon` probes a list of peers at a fixed interval, reflects their probes, and writes records to a JSON Lines file or to InfluxDB. See [Running as a daemon](../README.md#running-as-a-daemon) in the README. On FABRIC it also checks its own clock against `ptp_kvm` every 10 seconds, logs `clock check: OK` or a warning, and marks every record with `ptp_ok`.
 
+### Writing to a server outside FABRIC
+
+A VM reaches servers outside FABRIC, such as InfluxDB, through its management interface. At sites where that
+interface is IPv4-only, the VM's only IPv6 default route comes from the FABNetv6 router and doesn't lead outside
+FABRIC. A server with an IPv6 address is then tried on IPv6 first, and every connection hangs until it times out
+before trying IPv4: 10 s per POST for owl's InfluxDB sink. Data still arrives, but late, and the last batch can be
+lost when the daemon stops. Make the VM try IPv4 first by enabling a line Ubuntu ships commented out:
+
+```bash
+sudo sed -i 's|^#\s*precedence ::ffff:0:0/96\s\+100|precedence ::ffff:0:0/96  100|' /etc/gai.conf
+```
+
+This is safe at every site: where management is IPv6-only, IPv4 fails at once ("Network is unreachable") and the
+connection moves straight on to IPv6. It doesn't change any route, so probes over FABNetv6 are unaffected. To see
+whether a VM is affected, `ip -6 route get <server's IPv6 address>` names a FABNetv6 interface (`proto ra`), and
+`curl -6 https://<server>/` fails.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -227,6 +244,7 @@ Each probe record has `seq`, `status` (`ok`, `lost`, `no_tx_ts`, `no_rx_ts` or `
 | `needs root or CAP_NET_ADMIN` | `--clock hw` without `sudo` | use `sudo`, or `--clock sw` |
 | `owl: command not found` | owl isn't installed as a command | install it (step 4), or use `python3 -m owl` from `~/owl` |
 | Every probe `lost` | wrong address, no route between the VMs, or no reflector running | ping the address with the ordinary `ping`; check the reflector is running |
+| InfluxDB sink slow, `lines not delivered at shutdown` | the VM tries the server's IPv6 address through FABNetv6 first | make it try IPv4 first, see [Writing to a server outside FABRIC](#writing-to-a-server-outside-fabric) |
 | `phc2sys@*` units missing after the playbook | Ubuntu's `linuxptp` package was installed first, or the build failed | purge `linuxptp`, rerun the playbook, read its `fatal` lines |
 | `phc2sys@*` stopped after a reboot | the kernel was upgraded and `ptp_kvm` is gone | install `linux-modules-extra-$(uname -r)`, then rerun the playbook |
 
