@@ -223,7 +223,10 @@ Sending happens on a background thread, so a slow or unreachable endpoint never
 delays probing. While the endpoint is down, lines wait in memory and are retried
 in order, with backoff up to 60 s. If the buffer fills, the oldest lines are
 dropped and counted. A 4xx response other than 429 (for example a bad token) means
-retrying can't help: that batch is dropped and the error is logged. The stats
+retrying can't help: that batch is dropped and the error is logged. Write APIs
+answer success with 204, so any other 2xx is treated the same way and logged once:
+it usually means the url reaches a web page instead, for example one with a
+doubled slash (`:8086//api/v2/write`), which InfluxDB answers with its UI. The stats
 records count drops (`sink_dropped`), the backlog (`sink_buffered`) and failed
 attempts (`sink_failed_posts`).
 
@@ -242,7 +245,7 @@ journalctl -u owl -f                                     # startup line, clock c
 ```
 
 - **Config check:** the unit runs `owl daemon --check` before every start. An invalid config
-  fails the start, and `journalctl -u owl` says which key is wrong.
+  or a missing or empty `token_file` fails the start, and `journalctl -u owl` says what is wrong.
 - **Restarts:** systemd restarts the daemon 10 s after a failure.
 - **Stopping:** `systemctl stop owl` writes the final summaries and stats first.
 - **Output:** jsonl sinks can write under `/var/log/owl/`, which systemd creates.

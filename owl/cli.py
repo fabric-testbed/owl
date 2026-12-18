@@ -26,7 +26,7 @@ from .ping import (
     resolve,
     summarize,
 )
-from .sinks import make_sink
+from .sinks import make_sink, read_token_file
 from .sockets import iface_for_addr
 
 
@@ -261,9 +261,24 @@ def cmd_reflect(args) -> int:
 # --- owl daemon ---------------------------------------------------------------------
 
 
+def _sink_error(i: int, spec, e: Exception) -> SetupError:
+    if isinstance(e, OSError) and e.strerror:
+        why = f"{e.strerror}: {e.filename}" if e.filename else e.strerror
+    else:
+        why = str(e)
+    return SetupError(f"sinks[{i}] ({spec['type']}): {why}")
+
+
 def cmd_daemon(args) -> int:
     cfg = load_config(args.config)
     if args.check:
+        # Files the sinks need at startup: a missing token_file should fail the check, not the start.
+        for i, spec in enumerate(cfg.sinks):
+            if spec.get("token_file"):
+                try:
+                    read_token_file(spec["token_file"])
+                except (OSError, ValueError) as e:
+                    raise _sink_error(i, spec, e) from None
         print(f"{args.config}: OK (label {cfg.label}, {len(cfg.peers)} peers, clock {cfg.clock}, "
               f"interval {cfg.interval:g} s)")
         return 0
@@ -273,7 +288,7 @@ def cmd_daemon(args) -> int:
             try:
                 sinks.append(make_sink(spec, log=log_stderr))
             except (OSError, ValueError) as e:
-                raise SetupError(f"sinks[{i}] ({spec['type']}): {getattr(e, 'strerror', None) or e}") from None
+                raise _sink_error(i, spec, e) from None
         daemon = Daemon(cfg, sinks)
     except BaseException:
         for s in sinks:

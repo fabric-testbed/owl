@@ -220,7 +220,9 @@ class HttpLineProtocolSink(Sink):
     retried, with exponential backoff, before anything newer is sent; a 4xx
     other than 429 means the endpoint rejects the data (bad token, bad bucket,
     malformed lines), so retrying can't help: the batch is dropped, counted and
-    logged. When the buffer is full, the oldest lines are dropped and counted.
+    logged. Line-protocol write APIs answer success with 204 No Content, so any
+    other 2xx (typically a web page at a wrong url) is treated the same way. When
+    the buffer is full, the oldest lines are dropped and counted.
     """
 
     retry_initial = 1.0  # seconds; doubled after each consecutive failure
@@ -263,6 +265,7 @@ class HttpLineProtocolSink(Sink):
         self._cond = threading.Condition()
         self._closing = False
         self._down_since: Optional[float] = None
+        self._warned_status = False  # logged that the endpoint answers 2xx other than 204
         self._thread = threading.Thread(target=self._run, name="owl-http-sink", daemon=True)
         self._thread.start()
 
@@ -352,6 +355,7 @@ class HttpLineProtocolSink(Sink):
         req = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                status = resp.status
                 resp.read()
         except urllib.error.HTTPError as e:
             detail = e.read(300).decode(errors="replace").strip()
@@ -364,8 +368,16 @@ class HttpLineProtocolSink(Sink):
         except (urllib.error.URLError, OSError, ValueError) as e:
             reason = getattr(e, "reason", e)
             return self._failed(str(reason))
-        self.sent_lines += len(lines)
         self._recovered()
+        if status != 204:
+            # Not a write API (e.g. a web page at a wrong url): nothing was stored, and retrying won't help.
+            self.rejected += len(lines)
+            if not self._warned_status:
+                self._warned_status = True
+                self.log(f"http sink: endpoint answered HTTP {status}, not 204, so nothing was stored: "
+                         f"is the url a line-protocol write API? Counting such batches as dropped.")
+            return True
+        self.sent_lines += len(lines)
         return True
 
     def _failed(self, why: str) -> bool:
@@ -381,6 +393,15 @@ class HttpLineProtocolSink(Sink):
             self._down_since = None
 
 
+def read_token_file(path: str) -> str:
+    """The token in a token_file, stripped. Raises OSError or ValueError."""
+    with open(path) as f:
+        token = f.read().strip()
+    if not token:
+        raise ValueError(f"token_file {path} is empty")
+    return token
+
+
 def make_sink(spec: Dict[str, Any], log: Callable[[str], None] = lambda m: print(m, file=sys.stderr)) -> Sink:
     """Build a sink from a config entry (validated here too). Raises ValueError or OSError."""
     spec = validate_spec(spec)
@@ -389,10 +410,7 @@ def make_sink(spec: Dict[str, Any], log: Callable[[str], None] = lambda m: print
         return JsonlSink(spec["path"], records=spec["records"])
     token = spec["token"]
     if spec["token_file"]:
-        with open(spec["token_file"]) as f:
-            token = f.read().strip()
-        if not token:
-            raise ValueError(f"token_file {spec['token_file']} is empty")
+        token = read_token_file(spec["token_file"])
     return HttpLineProtocolSink(
         spec["url"], token=token, measurement=spec["measurement"],
         summary_measurement=spec["summary_measurement"], stats_measurement=spec["stats_measurement"],

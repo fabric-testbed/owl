@@ -75,6 +75,33 @@ class TestParseConfig(unittest.TestCase):
                 json.dump(MINIMAL, f)
             self.assertEqual(load_config(path).label, "STAR")
 
+    def test_check_reads_token_files(self):
+        import argparse
+        import contextlib
+        import io
+
+        from owl.cli import cmd_daemon
+        from owl.ping import SetupError
+        with tempfile.TemporaryDirectory() as d:
+            path, token = os.path.join(d, "owl.json"), os.path.join(d, "token")
+            with open(path, "w") as f:
+                json.dump(with_(sinks=[{"type": "jsonl"}, {"type": "http-lineprotocol", "url": "http://x/write",
+                                                            "token_file": token}]), f)
+            args = argparse.Namespace(config=path, check=True)
+            with self.assertRaises(SetupError) as cm:
+                cmd_daemon(args)
+            self.assertEqual(str(cm.exception), f"sinks[1] (http-lineprotocol): No such file or directory: {token}")
+            with open(token, "w") as f:
+                f.write("\n")
+            with self.assertRaises(SetupError) as cm:
+                cmd_daemon(args)
+            self.assertIn("is empty", str(cm.exception))
+            with open(token, "w") as f:
+                f.write("tok\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cmd_daemon(args), 0)
+            self.assertIn(": OK (label STAR", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -221,6 +221,25 @@ class TestHttpSink(unittest.TestCase):
         self.assertEqual(sink.stats()["sink_dropped"], 3)
         self.assertTrue(any("HTTP 401" in m for m in logs), logs)
 
+    def test_success_other_than_204_counts_as_dropped(self):
+        # e.g. a url with "//api/v2/write": InfluxDB answers 200 with its web page and stores nothing
+        server, logs = _Server(codes=[200, 200]), []
+        try:
+            sink = self.make(server, logs, batch_size=3, flush_interval=0.05)
+            for i in range(6):
+                sink.emit(probe(i))
+            self.assertTrue(wait_for(lambda: len(server.requests) == 2))
+            for i in range(6, 9):
+                sink.emit(probe(i))
+            self.assertTrue(wait_for(lambda: len(server.lines) == 3))
+            sink.close()
+        finally:
+            server.close()
+        self.assertEqual(sink.rejected, 6, "not retried, counted")
+        self.assertEqual(sink.stats()["sink_dropped"], 6)
+        self.assertEqual(sum("not 204" in m for m in logs), 1, logs)
+        self.assertEqual(sink.sent_lines, 3)
+
     def test_close_flushes_partial_batch(self):
         server, logs = _Server(), []
         try:
