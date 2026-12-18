@@ -16,5 +16,5 @@ for n in a b; do
 done
 mkdir -p /work
 export PYTHONDONTWRITEBYTECODE=1
-python3 /h/harness.py /src/dev/fabric_two_node_test.ipynb
+python3 /h/${HARNESS:-harness.py} /src/${NOTEBOOK:-dev/fabric_two_node_test.ipynb}
 ls -la /work

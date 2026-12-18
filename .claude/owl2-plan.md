@@ -1,20 +1,20 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-17 (fourth FABRIC run, user notebook; see "Where we left off")
+**Last updated:** 2026-12-18 (bad-clock test passed on FABRIC; see "Where we left off")
 
-## Where we left off (2026-12-17)
+## Where we left off (2026-12-18)
 
 **State.**
 - The code on `owl2` is unchanged since `53eb30f`, the version tested on FABRIC on 2026-12-16. Later commits are docs and `dev/` tooling.
 - **Phase 1 and the code of Phase 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 51 tests pass in Linux containers on Python 3.9 and 3.13.
-- **FABRIC is back.** The two-node test passed on 2026-12-16. What's left of Phase 2 is the bad-clock test and the 3-node InfluxDB test.
+- **FABRIC is back.** The two-node test passed on 2026-12-16, and the bad-clock test on 2026-12-18. What's left of Phase 2 is the 3-node InfluxDB test.
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
 **Next on FABRIC:**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
-2. **Bad-clock test of the daemon's clock check.** Only the healthy case has been seen on FABRIC. Either include a VM whose PTP fails (CLEM did; cause still unknown), or stop `phc2sys@<iface>` on one VM and step its NIC clock. Expect NOT SYNCHRONIZED in that VM's log and `ptp_ok=false` in both directions.
+2. ~~Bad-clock test of the daemon's clock check.~~ Done 2026-12-18 (UCSD ↔ RUTG, `dev/fabric_bad_clock_test.ipynb`): all 22 checks passed. See "Bad-clock test".
 3. **Three-node test with InfluxDB** (the last Phase 2 item): three daemons, all six directions, and stopping InfluxDB for a few minutes. Open: which InfluxDB the VMs should write to. They reach it outbound over the management NIC, IPv6/NAT64.
 
 **Can be done without FABRIC:**
@@ -315,6 +315,27 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 
 **Consequence for Phase 3:** the dashboard must not flag large direction differences as clock faults. Clock health comes from the clock check (`ptp_ok`), not from comparing the two directions. Showing the per-direction difference next to the clock state makes asymmetric routes visible.
 
+### Bad-clock test (2026-12-18): UCSD ↔ RUTG
+
+`dev/fabric_bad_clock_test.ipynb`, owl at `75212d6` (code unchanged since `53eb30f`), hw mode, owl-0 at UCSD, owl-1 at RUTG. Two parts on owl-1, each with a 40 s baseline, fault and recovery. Raw results: `owl2_bad_clock_UCSD_RUTG_20261218T170919Z.json` (not in the repo). **All 22 automatic checks passed.**
+
+**Part 1: owl-1's IPv4 NIC clock moved 1 ms ahead** (`phc2sys@enp8s0` stopped, `phc_ctl enp8s0 adj 0.001`):
+- **owl-1's log:** `NOT SYNCHRONIZED … /dev/ptp1 (enp8s0) is -1.001 ms from /dev/ptp_kvm`, then OK again after `phc2sys` restarted. Its stats showed `clock_ok=False`, `clock_offset_ns` −1000384 and −1000190. owl-0 never flagged itself.
+- **Flags in both directions:** every probe from owl-1 had `local_clock_ok=false`, and every probe from owl-0 to owl-1 had `remote_clock_ok=false` (from the report flags). All had `ptp_ok=false`, and 24 of 52 summaries had `ptp_ok=false`. This is the first time the report flags have been seen carrying a bad clock between VMs.
+- **The latencies match the clock exactly:** the NIC clock moved +1000.0 µs (measured against `ptp_kvm`). IPv4 latencies moved +1000.1 µs owl-0→owl-1 and −1000.2 µs back. IPv6, on the other NIC, moved under 0.3 µs.
+- **Timing:**
+  - **Detection:** the first flagged probe was 3 s after the fault, at the next 5 s check. The 4 IPv4 probes before it had wrong latencies but `ptp_ok=true`, so with the default 10 s interval up to 10 s of wrong data can go unflagged.
+  - **Recovery:** after the restart, `phc2sys` took about 4.7 s to step the clock back. Flags cleared at the following check, about 8 s after the restart.
+- **Over-flagging, as designed:** 96 probes with correct latencies were marked bad. 90 were IPv6, because the verdict covers the whole VM, not each NIC. The other 6 were IPv4 probes after the clock was fixed but before the next check.
+
+**Part 2: owl-1's system clock moved 1 ms ahead** (`phc2sys@CLOCK_REALTIME` stopped, `phc_ctl CLOCK_REALTIME adj 0.001`):
+- The system clock was measured +1000.4 µs off, and both NIC clocks moved under 0.5 µs.
+- Nothing was flagged: 492 of 492 probes had `ptp_ok=true`, and every latency moved under 1 µs. This confirms that hw mode doesn't depend on the system clock, and that judging each clock against `ptp_kvm` keeps a bad system clock from being blamed on the NIC.
+
+**Noted:**
+- **The log's sign reads backwards.** The offset is `ptp_kvm` − clock, so a clock 1 ms *ahead* is logged as "-1.001 ms from /dev/ptp_kvm".
+- **Healthy clocks during the run:** both VMs' NIC clocks stayed within about 2 µs of `ptp_kvm`, and IPv6 latencies drifted by about ±1.9 µs in opposite directions. That's the two VMs' clocks moving relative to each other, as on FIU ↔ UCSD.
+
 ## Phase 2 implementation notes (2026-11-25)
 
 - **`ProbeEngine` (in `ping.py`)** now holds the probe/TX-timestamp/report matching that was inside `Pinger`. `send(sockaddr, target)` returns the target with each Result, so one engine probes many peers. `Pinger` is a single-peer loop around it, and `owl ping` output is unchanged.
@@ -377,7 +398,7 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - [x] Sinks: stdout/jsonl, `http-lineprotocol` with a bounded retry buffer (2026-11-25). Verified against a real InfluxDB 2.7 with an 8 s outage: all 297 probes stored once, in order
 - [x] Per-peer summaries; clock-health guard (`ptp_ok`), with the peer's verdict carried in report flags (2026-11-25)
 - [x] Validate the clock check on FABRIC with healthy clocks: phc_index ioctl on mlx5 VFs, `/dev/ptp_kvm` reads, flags between two VMs (2026-12-16)
-- [ ] Validate the clock check on FABRIC with a bad clock on one VM: NOT SYNCHRONIZED in its log, `ptp_ok=false` both ways
+- [x] Validate the clock check on FABRIC with a bad clock on one VM: NOT SYNCHRONIZED in its log, `ptp_ok=false` both ways (2026-12-18). See "Bad-clock test"
 - [x] systemd unit, zipapp build, README (2026-11-25). Tested under real systemd (Debian 12 container): config check, start, journal, clean stop, bad-config failure
 - [ ] 3-node test with InfluxDB, including an outage test
 
