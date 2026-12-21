@@ -1,18 +1,19 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-21 (Step A under way: branch references switched to `main`, checks pass; next: merge `origin/main`, PR)
+**Last updated:** 2026-12-21 (Step A done: `owl2` merged into `main`, PR #14; next: Step B or C)
 
-## Where we left off (2026-12-18)
+## Where we left off (2026-12-21)
 
 **State.**
-- The code on `owl2` is the version tested on FABRIC (`53eb30f`, unchanged through `76ca8ef`), plus three small fixes from 2026-12-18. The clock check says whether a clock is ahead or behind. The http sink counts a 2xx other than 204 as dropped and logs it once. `owl daemon --check` fails on a missing or empty `token_file`. Other later commits are docs and `dev/` tooling.
+- **owl2 is on `main`** (2026-12-21, PR #14, merge commit `744e325`). Docs and notebooks clone `main`; the wiki links to `main`. `v2.0.0` is not tagged yet.
+- The code is the version tested on FABRIC (`53eb30f`, unchanged through `76ca8ef`), plus three small fixes from 2026-12-18. The clock check says whether a clock is ahead or behind. The http sink counts a 2xx other than 204 as dropped and logs it once. `owl daemon --check` fails on a missing or empty `token_file`. Other later commits are docs and `dev/` tooling.
 - **Phases 1 and 2 are done:** ping/reflect, the daemon, the jsonl and InfluxDB sinks, summaries, the clock check with remote clock state, `owl.pyz`, and the systemd unit. 54 tests pass in Linux containers on Python 3.9 and 3.13.
 - **FABRIC tests:** the two-node test passed on 2026-12-16, and the bad-clock and three-node InfluxDB tests on 2026-12-18, including a confirmation run of the final InfluxDB notebook (13 of 13).
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Next:** Step A of "Roadmap after Phase 2": merge `owl2` into `main`, then the dashboard, the documentation and sample notebook, and the service module.
+**Next:** Step B (dashboard) or Step C (documentation and sample notebook) of "Roadmap after Phase 2", then Step D (service module). Step A is done.
 
 **FABRIC tests (all done):**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
@@ -27,7 +28,7 @@
 - **Test notebook:** edit `dev/make_two_node_notebook.py` and regenerate; dry-run with `dev/nbharness` (see `dev/README.md`).
 - **User notebook:** `examples/fabric_two_node.ipynb` has no generator; edit it directly. Keep it in step with `docs/fabric.md`.
 - **Clocks:** `docs/clock-chain.md` explains the clock chain and is the reference for anything clock-related.
-- **Commits:** GPG-signed (`-S`). When the user says "commit and push", Claude runs it (the key is usually cached).
+- **Commits:** GPG-signed (`-S`). Claude can sign (pinentry-mac prompts if needed). `main` needs one approving review or `ukyHayashida`'s admin bypass, and signed commits. `gh`'s active account (`hayashidalex`) is read-only here; use `GH_TOKEN=$(gh auth token --user ukyHayashida)`.
 
 This document supersedes `.claude/owl-redesign-plan.md` (2026-04) as the top-level plan. That file is still the detailed reference for the measurement core (socket setup, event loop, `MSG_ERRQUEUE` handling, hardware-timestamp filter). owl2 keeps that core and changes everything around it. Where the two conflict, this file wins.
 
@@ -507,9 +508,10 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 
 ### Phase 2b: merge into `main` (Step A of the roadmap)
 - [x] Replace the hard-coded `owl2` branch in the README, `docs/fabric.md`, `examples/fabric_two_node.ipynb`, the dev notebook generators and CLAUDE.md (2026-12-21). Unit tests (3.9, 3.13) and the three dry runs pass
-- [ ] Merge `origin/main` into `owl2` (keep `requirements.txt` deleted); tests and dry runs pass
-- [ ] PR `owl2` → `main`, reviewed and merged
-- [ ] Wiki links to `main`; delete `owl2` after a few weeks
+- [x] Merge `origin/main` into `owl2` (keep `requirements.txt` deleted); tests and dry runs pass (2026-12-21)
+- [x] PR `owl2` → `main`, merged (2026-12-21, #14, `744e325`)
+- [x] Wiki links to `main` (2026-12-21)
+- [ ] Delete the `owl2` branch (after a few weeks, e.g. mid-January 2027)
 - [ ] Tag `v2.0.0` (when: see "Decisions to make")
 
 ### Phase 3: FABRIC service (dashboard repo)
