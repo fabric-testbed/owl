@@ -1,7 +1,7 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-21 (Step A done: `owl2` merged into `main`, PR #14; next: Step B or C)
+**Last updated:** 2026-12-21 (Step A done; Step C under way: docs PR open; Step D decided: remove MFLib's OWL support)
 
 ## Where we left off (2026-12-21)
 
@@ -13,7 +13,7 @@
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Next:** Step B (dashboard) or Step C (documentation and sample notebook) of "Roadmap after Phase 2", then Step D (service module). Step A is done.
+**Next:** finish Step C (docs PR documentation-v2-dev#32 awaiting approval; decide where the sample notebook is published), then Step D (remove MFLib's OWL support) and Step B (dashboard). Step A is done.
 
 **FABRIC tests (all done):**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
@@ -90,6 +90,9 @@ As in "Repo 2" and the Phase 3 checklist:
   - The page describes v1: a sender and capturer, "GPS-disciplined timestamps", and four manual steps.
   - It links to the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (`d7e7584b-3a2a-455b-8005-c420e604e7ec`).
   - Rewrite it for owl2 as a short page: what owl measures, why PTP matters, and links to the owl repo's `docs/fabric.md`, `docs/clock-chain.md` and the sample notebook. As with the wiki, the explanations stay in this repo and the docs site links to them rather than copying them.
+  - **Done 2026-12-21: PR documentation-v2-dev#32** (branch `docs/owl2`), awaiting approval. It also fixes the glossary entry.
+  - **Decided (2026-12-21): OWL is kept apart from the docs site's PTP Timestamping page.** Someone else wrote that page and its PTP setup (install `linuxptp` yourself), which conflicts with owl's guide (the `fabric-testbed/ptp` playbook; a pre-installed `ptp4l` breaks it). So the PTP page no longer mentions OWL, and the OWL page links to owl's own PTP section instead. The user will ask the PTP page's author whether they'd change it; don't edit that page's instructions.
+  - **Decided (2026-12-21): OWL removed from the MFLib pages** (MFLib Overview, Prometheus & Grafana related pages, glossary MF entry), in the same PR. See Step D.
 - **Sample notebook:** `examples/fabric_two_node.ipynb` (cloning `main`), published where users look for it:
   - in `jupyter-examples`, probably replacing `complex_recipes/owl`;
   - and/or as a new version of the Artifact Manager artifact that the docs page links to.
@@ -98,14 +101,14 @@ As in "Repo 2" and the Phase 3 checklist:
 
 ### Step D: service module
 
-**Not yet defined: confirm with the user what it is and what it should become.** Current reading:
+**Decided (2026-12-21): remove MFLib's OWL support.** owl doesn't need MFLib: users run `owl` directly (the notebook, `docs/fabric.md`), and the dashboard runs `owl daemon`. No thin mflib helper. Still to scope: what exactly to remove in `mflib` and `MeasurementFramework`, and what happens to the KNIT and `mflib/run_owl.ipynb` notebooks that call it (they use pinned images today). Background:
 - `fabric-docker-images/owl/README.md` calls OWL "a FABRIC Measurement Framework service module".
 - Its pieces are:
   - `MeasurementFramework/instrumentize/experiment_bootstrap/service_scripts/owl.py`;
   - `mflib/mflib/owl.py` and `owl_data.py`, which run the Docker image with hardcoded paths, IPv4 and the `rocky` user;
   - the `fabrictestbed/owl` Docker image.
-- The plan so far (see "Cleanup"):
-  - replace `mflib/owl.py` with a thin "install `owl.pyz`, run `owl ping --json`" helper, or remove it;
+- The plan (see "Cleanup"):
+  - remove `mflib/owl.py` and `owl_data.py` (decided 2026-12-21; no replacement helper);
   - delete the stale MF script;
   - retire the Docker image.
 
@@ -114,7 +117,7 @@ As in "Repo 2" and the Phase 3 checklist:
 1. **When to tag `v2.0.0`:** at the merge, or once the dashboard has settled the schema. Suggested: wait, so that a schema change found during Step B doesn't need a 2.0.1 at once.
 2. **The order of B and C:** C is small and independent of B, so it could come first. The current choice is B first.
 3. **Where the sample notebook is published:** `jupyter-examples`, the Artifact Manager, or both.
-4. **What the service module (Step D) becomes:** a thin mflib helper, an MF service that deploys the daemon, or removal.
+4. ~~**What the service module (Step D) becomes.**~~ Decided 2026-12-21: remove MFLib's OWL support; owl doesn't need MFLib.
 
 ## Context
 
@@ -524,6 +527,6 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 
 ### Phase 4: integration and cleanup
 - [ ] Portal/LoomAI hook calling `/api/v1/latest`
-- [ ] Documentation page for owl2 in `documentation-v2-dev` (Step C)
+- [ ] Documentation page for owl2 in `documentation-v2-dev` (Step C): PR #32 open (2026-12-21); also drops OWL from the PTP and MFLib pages
 - [ ] Sample notebook published (`jupyter-examples` and/or the Artifact Manager) and the v1 notebooks retired (Step C)
-- [ ] Service module (Step D): define it, then mflib and MeasurementFramework cleanup; retire the Docker image
+- [ ] Service module (Step D): remove MFLib's OWL support (decided 2026-12-21), MeasurementFramework cleanup; retire the Docker image
