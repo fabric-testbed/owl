@@ -1,7 +1,7 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-18 (bad-clock and InfluxDB tests passed on FABRIC; see "Where we left off")
+**Last updated:** 2026-12-21 (Step A under way: branch references switched to `main`, checks pass; next: merge `origin/main`, PR)
 
 ## Where we left off (2026-12-18)
 
@@ -12,7 +12,9 @@
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Next on FABRIC:**
+**Next:** Step A of "Roadmap after Phase 2": merge `owl2` into `main`, then the dashboard, the documentation and sample notebook, and the service module.
+
+**FABRIC tests (all done):**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
 2. ~~Bad-clock test of the daemon's clock check.~~ Done 2026-12-18 (UCSD ↔ RUTG, `dev/fabric_bad_clock_test.ipynb`): all 22 checks passed. See "Bad-clock test".
 3. ~~Three-node test with InfluxDB.~~ Done 2026-12-18 (FIU, HAWI, TOKY, `dev/fabric_influx_test.ipynb`), writing to the self-hosted InfluxDB the latency dashboard uses (v2.7.10), in test buckets `owl_test_raw` and `owl_test_1m`. **Decided (2026-12-18):** test against that server, because that's where production data goes and other apps rely on it. Every delivery check passed on the second run. See "InfluxDB test". The final notebook (`929a7ac`) then passed 13 of 13 on a new slice (AMST, CLEM, NCSA).
@@ -28,6 +30,90 @@
 - **Commits:** GPG-signed (`-S`). When the user says "commit and push", Claude runs it (the key is usually cached).
 
 This document supersedes `.claude/owl-redesign-plan.md` (2026-04) as the top-level plan. That file is still the detailed reference for the measurement core (socket setup, event loop, `MSG_ERRQUEUE` handling, hardware-timestamp filter). owl2 keeps that core and changes everything around it. Where the two conflict, this file wins.
+
+## Roadmap after Phase 2 (2026-12-18)
+
+Three things outside this repo depend on owl: the **dashboard** (`latency-dashboard`), the **documentation and sample notebook** (`documentation-v2-dev`, `jupyter-examples`, and possibly FABRIC's Artifact Manager), and the **service module**. They come after one step in this repo: **merging `owl2` into `main`**. Proposed order: A, B, C, D. The order of B and C is open (see the decisions below).
+
+### Step A: merge `owl2` into `main` (first)
+
+**Why first:**
+- **Docs and the sample notebook** are what users copy. They should clone `main` (or a tag), not a development branch that will go away.
+- **The dashboard's daemon VMs** install owl. Pinning them to `main` or a tag is better than pinning them to `owl2`.
+- **Fixes to owl found later** in steps B to D become ordinary PRs to `main`. A long-lived `owl2` branch would only drift.
+
+**Why it is safe:**
+- Every v1 user found runs a pinned Docker image that is already on Docker Hub:
+  - jupyter-examples' KNIT6 and KNIT7 demos, `mflib/run_owl.ipynb` and `complex_recipes/owl`, using `fabrictestbed/owl:0.1.3` to `0.2.0`;
+  - `mflib/owl.py`.
+- The only thing that clones `main` is `fabric-docker-images/owl/0.3.0/Dockerfile`, and only when that image is rebuilt. Step D retires it anyway.
+- v1 stays at the `v1-final` tag.
+
+**Steps:**
+1. **On `owl2`, replace the hard-coded branch name `owl2` with `main`:**
+   - `README.md`: the status note, and the `@owl2` install lines (`uv tool install` / `pipx install`).
+   - `docs/fabric.md`: the `git clone -b owl2` line and its comment.
+   - `examples/fabric_two_node.ipynb`: the branch it clones.
+   - `dev/make_*_notebook.py`: `OWL_BRANCH`. Regenerate the three dev notebooks.
+   - `CLAUDE.md`: the "Active Redesign" paragraph becomes "v2 lives on `main`; v1 is at `v1-final`".
+   - Left as is: "owl2" as the name of the version, as in `docs/clock-chain.md` §7.
+2. **Merge `origin/main` into `owl2`.** `main` has 2 commits `owl2` lacks: a Dependabot bump to v1's `requirements.txt`, which owl2 deleted. Resolve by keeping it deleted. (There is no Dependabot config file; the bump came from GitHub's Dependabot alerts and stops once `main` has no `requirements.txt`.)
+3. **Run the checks:** unit tests on Python 3.9 and 3.13, and the three nbharness dry runs.
+4. **Open a PR from `owl2` into `main`** for review, and merge it with a merge commit so `owl2`'s history stays readable.
+5. **After the merge:**
+   - Point the wiki links at `main` (they now point at `owl2` files).
+   - Check that `main` is still GitHub's default branch.
+   - Keep the `owl2` branch for a few weeks, then delete it.
+   - Optionally, run `examples/fabric_two_node.ipynb` once on FABRIC from `main`.
+6. **Tag `v2.0.0`: at the merge, or later** (see the decisions below).
+
+**Done when:** `main` is owl2, the test suite passes on `main` (there is no CI; run it in Docker as in CLAUDE.md), and every notebook and doc clones `main`.
+
+### Step B: dashboard (Phase 3, `latency-dashboard` repo)
+
+As in "Repo 2" and the Phase 3 checklist:
+1. Copy this plan into that repo's `.claude/`.
+2. Settle the open questions from the mockup review: auth (FABRIC token or API keys), host, rate limits, retention, and map or no map.
+3. Set up the InfluxDB buckets, retention and the write-only token.
+4. Build the slice manager (`reconcile`, `sites.json`). Its daemon VMs:
+   - install owl from `main` or a tag;
+   - need the `/etc/gai.conf` IPv4-first line (see "InfluxDB test").
+5. Build the API, then refactor the dashboard onto it.
+6. Write the legacy backfill.
+
+**owl's InfluxDB schema** (measurements, tags and fields; README "Running as a daemon") is the contract between the two repos. A change to it is an owl PR to `main`, made before the dashboard relies on it.
+
+### Step C: documentation and sample notebook
+
+- **Documentation** (`documentation-v2-dev`, `docs/guides/monitoring/owl-latency.md`):
+  - The page describes v1: a sender and capturer, "GPS-disciplined timestamps", and four manual steps.
+  - It links to the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (`d7e7584b-3a2a-455b-8005-c420e604e7ec`).
+  - Rewrite it for owl2 as a short page: what owl measures, why PTP matters, and links to the owl repo's `docs/fabric.md`, `docs/clock-chain.md` and the sample notebook. As with the wiki, the explanations stay in this repo and the docs site links to them rather than copying them.
+- **Sample notebook:** `examples/fabric_two_node.ipynb` (cloning `main`), published where users look for it:
+  - in `jupyter-examples`, probably replacing `complex_recipes/owl`;
+  - and/or as a new version of the Artifact Manager artifact that the docs page links to.
+- **Retire the v1 notebooks** in `jupyter-examples` (KNIT6, KNIT7, `mflib/run_owl.ipynb`, `complex_recipes/owl`): remove them, or mark them as v1 with their pinned image. This overlaps with Phase 4's cleanup.
+- **Doesn't depend on the dashboard:** the notebook and docs cover `owl ping` between a user's own VMs. The page could mention the dashboard once it exists.
+
+### Step D: service module
+
+**Not yet defined: confirm with the user what it is and what it should become.** Current reading:
+- `fabric-docker-images/owl/README.md` calls OWL "a FABRIC Measurement Framework service module".
+- Its pieces are:
+  - `MeasurementFramework/instrumentize/experiment_bootstrap/service_scripts/owl.py`;
+  - `mflib/mflib/owl.py` and `owl_data.py`, which run the Docker image with hardcoded paths, IPv4 and the `rocky` user;
+  - the `fabrictestbed/owl` Docker image.
+- The plan so far (see "Cleanup"):
+  - replace `mflib/owl.py` with a thin "install `owl.pyz`, run `owl ping --json`" helper, or remove it;
+  - delete the stale MF script;
+  - retire the Docker image.
+
+### Decisions to make
+
+1. **When to tag `v2.0.0`:** at the merge, or once the dashboard has settled the schema. Suggested: wait, so that a schema change found during Step B doesn't need a 2.0.1 at once.
+2. **The order of B and C:** C is small and independent of B, so it could come first. The current choice is B first.
+3. **Where the sample notebook is published:** `jupyter-examples`, the Artifact Manager, or both.
+4. **What the service module (Step D) becomes:** a thin mflib helper, an MF service that deploys the daemon, or removal.
 
 ## Context
 
@@ -419,6 +505,13 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - [x] systemd unit, zipapp build, README (2026-11-25). Tested under real systemd (Debian 12 container): config check, start, journal, clean stop, bad-config failure
 - [x] 3-node test with InfluxDB, including an outage test (2026-12-18, FIU/HAWI/TOKY; confirmed with the final notebook on AMST/CLEM/NCSA). See "InfluxDB test"
 
+### Phase 2b: merge into `main` (Step A of the roadmap)
+- [x] Replace the hard-coded `owl2` branch in the README, `docs/fabric.md`, `examples/fabric_two_node.ipynb`, the dev notebook generators and CLAUDE.md (2026-12-21). Unit tests (3.9, 3.13) and the three dry runs pass
+- [ ] Merge `origin/main` into `owl2` (keep `requirements.txt` deleted); tests and dry runs pass
+- [ ] PR `owl2` → `main`, reviewed and merged
+- [ ] Wiki links to `main`; delete `owl2` after a few weeks
+- [ ] Tag `v2.0.0` (when: see "Decisions to make")
+
 ### Phase 3: FABRIC service (dashboard repo)
 - [ ] Copy this plan into that repo's `.claude/`
 - [ ] Slice manager `reconcile` plus `sites.json` publishing
@@ -429,4 +522,6 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 
 ### Phase 4: integration and cleanup
 - [ ] Portal/LoomAI hook calling `/api/v1/latest`
-- [ ] mflib, jupyter-examples, MeasurementFramework and docs cleanup; retire the Docker image
+- [ ] Documentation page for owl2 in `documentation-v2-dev` (Step C)
+- [ ] Sample notebook published (`jupyter-examples` and/or the Artifact Manager) and the v1 notebooks retired (Step C)
+- [ ] Service module (Step D): define it, then mflib and MeasurementFramework cleanup; retire the Docker image
