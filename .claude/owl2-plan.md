@@ -1,7 +1,7 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-21 (Step A done; Step C under way: docs PR open; Step D decided: remove MFLib's OWL support)
+**Last updated:** 2026-12-21 (Step A done; Step C: docs merged, jupyter-examples PR #360 open, Artifact Manager next; Step D decided: remove MFLib's OWL support)
 
 ## Where we left off (2026-12-21)
 
@@ -13,7 +13,7 @@
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Next:** finish Step C (docs PR documentation-v2-dev#32 awaiting approval; decide where the sample notebook is published), then Step D (remove MFLib's OWL support) and Step B (dashboard). Step A is done.
+**Next:** finish Step C: jupyter-examples#360 awaits someone else's approval; then publish a new version of the Artifact Manager artifact. Then Step D (remove MFLib's OWL support), then Step B (dashboard). Step A is done. **Way of working (2026-12-21):** a feature branch in every repo; get the user's approval before each important change and before each commit.
 
 **FABRIC tests (all done):**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
@@ -90,13 +90,17 @@ As in "Repo 2" and the Phase 3 checklist:
   - The page describes v1: a sender and capturer, "GPS-disciplined timestamps", and four manual steps.
   - It links to the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (`d7e7584b-3a2a-455b-8005-c420e604e7ec`).
   - Rewrite it for owl2 as a short page: what owl measures, why PTP matters, and links to the owl repo's `docs/fabric.md`, `docs/clock-chain.md` and the sample notebook. As with the wiki, the explanations stay in this repo and the docs site links to them rather than copying them.
-  - **Done 2026-12-21: PR documentation-v2-dev#32** (branch `docs/owl2`), awaiting approval. It also fixes the glossary entry.
+  - **Done: PR documentation-v2-dev#32, merged 2026-12-21.** It also fixes the glossary entry.
   - **Decided (2026-12-21): OWL is kept apart from the docs site's PTP Timestamping page.** Someone else wrote that page and its PTP setup (install `linuxptp` yourself), which conflicts with owl's guide (the `fabric-testbed/ptp` playbook; a pre-installed `ptp4l` breaks it). So the PTP page no longer mentions OWL, and the OWL page links to owl's own PTP section instead. The user will ask the PTP page's author whether they'd change it; don't edit that page's instructions.
   - **Decided (2026-12-21): OWL removed from the MFLib pages** (MFLib Overview, Prometheus & Grafana related pages, glossary MF entry), in the same PR. See Step D.
-- **Sample notebook:** `examples/fabric_two_node.ipynb` (cloning `main`), published where users look for it:
-  - in `jupyter-examples`, probably replacing `complex_recipes/owl`;
-  - and/or as a new version of the Artifact Manager artifact that the docs page links to.
-- **Retire the v1 notebooks** in `jupyter-examples` (KNIT6, KNIT7, `mflib/run_owl.ipynb`, `complex_recipes/owl`): remove them, or mark them as v1 with their pinned image. This overlaps with Phase 4's cleanup.
+- **Sample notebook:** `examples/fabric_two_node.ipynb` (cloning `main`). **Decided (2026-12-21): both `jupyter-examples` and the Artifact Manager.**
+  - **`jupyter-examples`: PR #360** (branch `feature/owl2-notebook`), open 2026-12-21; needs someone else's approval. `complex_recipes/owl/owl.ipynb` is now a **full copy** of owl's notebook (name kept, so links still work), with a note in its first cell that the latest version lives in the owl repo (copied from owl `44f8f0d`). **When owl's notebook changes, re-copy it there.**
+  - **Artifact Manager** (`artifacts.fabric-testbed.net`; the portal's Artifacts page is a front end to it). The artifact "One-Way Latency (OWL) Measurements" (`d7e7584b-3a2a-455b-8005-c420e604e7ec`) was created by Komal Thareja on 2024-09-12 in the project "FABRIC Tutorials", with the user as co-author; it has one version (2024-09-12, v1, 375 downloads). `jupyter-examples/artifacts.json` only records which folder matches which artifact: nothing syncs it, and Komal uploads new versions by hand.
+    - **Decided (2026-12-21): upload the `jupyter-examples` folder as a new version of the same artifact; don't delete the artifact** (its UUID is linked from the docs and elsewhere, and its history stays). After #360 merges, the user: (1) uploads `fabric_examples/complex_recipes/owl` from `main` as a new version; (2) sets the short description from `artifacts.json`; (3) retires the 2024 version if the site allows it (the API tracks active and retired versions).
+    - **Then:** (4) a docs PR in `documentation-v2-dev`: the OWL page links this artifact under "Earlier version" as v1; move it to "Get started" as the ready-to-run notebook. (5) Ask Komal to republish "Monitoring with MFLib Examples" (`mflib` folder) and "Demos and Tutorials" (`public_demos`), which still contain the v1 OWL notebooks.
+    - **Later option:** the Artifact Manager can link an artifact to a public GitHub repo and import its releases or tags as versions (by hand or from GitHub Actions). Once owl is tagged (`v2.0.0`), the artifact could import owl's releases instead, so the notebook can't drift. Not decided.
+- **v1 notebooks retired in #360:** deleted `mflib/run_owl.ipynb`, the five `mflib/KNIT6/KNIT6_owl*` notebooks and `public_demos/KNIT7/one_way_latency_measurements/`; indexes, `artifacts.json` and `prepare_a_ptp_enabled_slice.ipynb` no longer point at v1. **Decided (2026-12-21): delete, don't mark "OBSOLETE"**: a banner doesn't reach readers or LLMs that see only part of a notebook, and the notebooks would break once MFLib's OWL support is gone. For the record, the KNIT6 and KNIT7 indexes keep one line linking to the notebooks as archived at jupyter-examples `123f0a8`.
+  - The user's old PR jupyter-examples#336 (v1 fix, plus moving `mflib/KNIT6` to `public_demos/KNIT6`) was closed as superseded; its `owl` branch still exists. The KNIT6 move is left for Step D.
 - **Doesn't depend on the dashboard:** the notebook and docs cover `owl ping` between a user's own VMs. The page could mention the dashboard once it exists.
 
 ### Step D: service module
@@ -115,8 +119,8 @@ As in "Repo 2" and the Phase 3 checklist:
 ### Decisions to make
 
 1. **When to tag `v2.0.0`:** at the merge, or once the dashboard has settled the schema. Suggested: wait, so that a schema change found during Step B doesn't need a 2.0.1 at once.
-2. **The order of B and C:** C is small and independent of B, so it could come first. The current choice is B first.
-3. **Where the sample notebook is published:** `jupyter-examples`, the Artifact Manager, or both.
+2. ~~**The order of B and C.**~~ Decided 2026-12-21: C first, then D, then B.
+3. ~~**Where the sample notebook is published.**~~ Decided 2026-12-21: both (`jupyter-examples` first, then the Artifact Manager).
 4. ~~**What the service module (Step D) becomes.**~~ Decided 2026-12-21: remove MFLib's OWL support; owl doesn't need MFLib.
 
 ## Context
@@ -527,6 +531,7 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 
 ### Phase 4: integration and cleanup
 - [ ] Portal/LoomAI hook calling `/api/v1/latest`
-- [ ] Documentation page for owl2 in `documentation-v2-dev` (Step C): PR #32 open (2026-12-21); also drops OWL from the PTP and MFLib pages
-- [ ] Sample notebook published (`jupyter-examples` and/or the Artifact Manager) and the v1 notebooks retired (Step C)
+- [x] Documentation page for owl2 in `documentation-v2-dev` (Step C): PR #32 merged (2026-12-21); also drops OWL from the PTP and MFLib pages
+- [ ] Sample notebook in `jupyter-examples` and the v1 notebooks retired (Step C): PR #360 open (2026-12-21)
+- [ ] New version of the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (Step C), after #360 merges: user uploads the folder, updates the description, retires the 2024 version; then the docs link fix and asking Komal to republish the MFLib and Demos artifacts
 - [ ] Service module (Step D): remove MFLib's OWL support (decided 2026-12-21), MeasurementFramework cleanup; retire the Docker image
