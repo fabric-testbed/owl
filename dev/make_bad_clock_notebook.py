@@ -51,7 +51,7 @@ code(r"""
 SLICE_NAME = "owl-badclock"
 SITES = [None, None]          # e.g. ["FIU", "UCSD"]; None = a random PTP-capable site
 IMAGE = "default_ubuntu_22"
-OWL_BRANCH = "owl2"
+OWL_BRANCH = "main"
 PHASE_SECONDS = 40            # length of each phase: baseline, fault, recovery
 STEP_S = 0.001                # how far the clock is moved (seconds)
 """)

@@ -13,11 +13,10 @@ nothing to install besides Python 3.9+.
 creating the slice, setting up PTP on the VMs (which owl needs), checking the
 clocks, and running owl.
 
-> **Status:** owl2 rewrite in progress (branch `owl2`). `owl ping`,
-> `owl reflect` and `owl daemon` (JSON Lines and InfluxDB output, per-peer
-> summaries, clock-health check) work, as a single file under systemd. Next is a
-> multi-site test on FABRIC. v1 (Docker + tcpdump +
-> PCAP) is preserved at tag `v1-final`.
+> **Status:** this is owl 2.0, a rewrite. `owl ping`, `owl reflect` and
+> `owl daemon` (JSON Lines and InfluxDB output, per-peer summaries, clock-health
+> check) have been tested on FABRIC, including as a systemd service writing to
+> InfluxDB. v1 (Docker + tcpdump + PCAP) is preserved at tag `v1-final`.
 
 ## Requirements
 
@@ -38,8 +37,8 @@ clocks, and running owl.
 pip install .
 
 # or straight from GitHub, as an isolated tool
-uv tool install git+https://github.com/fabric-testbed/owl@owl2
-pipx install git+https://github.com/fabric-testbed/owl@owl2
+uv tool install git+https://github.com/fabric-testbed/owl
+pipx install git+https://github.com/fabric-testbed/owl
 
 # or run without installing
 python3 -m owl --help

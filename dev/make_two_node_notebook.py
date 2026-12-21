@@ -33,7 +33,7 @@ hardware one-way latencies between two sites are meaningless, no matter how prec
 The notebook:
 
 1. creates a slice with **two VMs at two PTP-capable sites**, each with a FABNetv4 and a FABNetv6 NIC;
-2. installs PTP (the `fabric-testbed/ptp` playbook) and owl (branch `owl2`, no pip needed);
+2. installs PTP (the `fabric-testbed/ptp` playbook) and owl (branch `main`, no pip needed);
 3. **checks the clocks directly**: system clock vs `ptp_kvm`, and system clock vs each NIC's PHC,
    measured twice to get drift;
 4. runs `owl ping` in **both directions × IPv4/IPv6 × hw/sw** and compares the two one-way
@@ -73,7 +73,7 @@ IMAGE = "default_ubuntu_22"        # Python 3.10; the ptp playbook supports Ubun
 NODE_NAMES = ["owl-a", "owl-b"]
 
 OWL_REPO = "https://github.com/fabric-testbed/owl.git"
-OWL_BRANCH = "owl2"
+OWL_BRANCH = "main"
 OWL_DIR = "~/owl"                  # owl runs as `python3 -m owl` from this checkout
 
 PROBES = 50                        # probes per run

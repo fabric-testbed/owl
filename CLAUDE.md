@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Active Redesign
+## Plan
 
-This project is being rewritten as **owl2** (v2.0, developed on the `owl2` branch; the last v1 commit is tagged `v1-final`). The architecture, decisions, and step-by-step implementation checklist are in **`.claude/owl2-plan.md`** — read that first before making any changes. The checklist at the bottom of that file tracks which steps are done and what comes next.
+owl2 (v2.0) lives on `main`; v1 is preserved at the tag `v1-final`. The architecture, decisions, and step-by-step implementation checklist are in **`.claude/owl2-plan.md`** — read that first before making any changes. The checklist at the bottom of that file tracks which steps are done and what comes next.
 
 `.claude/owl-redesign-plan.md` (2026-04) is superseded as the top-level plan but remains background on the measurement core. Where the two conflict, `owl2-plan.md` and the code win (its `SOF_TIMESTAMPING_*` bit values are wrong; use `owl/sockets.py`).
 

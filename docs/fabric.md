@@ -2,7 +2,7 @@
 
 *Last updated 2026-12-18.* How to measure one-way latency between FABRIC VMs: create the slice, set up PTP on each VM, check the clocks, then run owl. Why each step matters is in [clock-chain.md](clock-chain.md).
 
-**Prefer a notebook?** [examples/fabric_two_node.ipynb](../examples/fabric_two_node.ipynb) runs all of these steps for two VMs in FABRIC's JupyterHub. To get it there, run `git clone -b owl2 https://github.com/fabric-testbed/owl.git` in a JupyterHub terminal and open the notebook from the `owl/examples` folder.
+**Prefer a notebook?** [examples/fabric_two_node.ipynb](../examples/fabric_two_node.ipynb) runs all of these steps for two VMs in FABRIC's JupyterHub. To get it there, run `git clone https://github.com/fabric-testbed/owl.git` in a JupyterHub terminal and open the notebook from the `owl/examples` folder.
 
 Tested with `default_ubuntu_22` (kernel 5.15) and `NIC_Basic` interfaces (ConnectX VFs) on FABNetv4 and FABNetv6. Other images and NIC types haven't been tried yet.
 
@@ -99,8 +99,8 @@ If a service is missing or inactive, rerun the playbook and look for `fatal` lin
 owl needs only Python 3.9+ and its standard library. On each VM, build it into a single file and install that as the `owl` command:
 
 ```bash
-git clone -b owl2 https://github.com/fabric-testbed/owl.git ~/owl   # until owl2 is released, use the owl2 branch
-cd ~/owl && python3 scripts/build_pyz.py                              # writes dist/owl.pyz
+git clone https://github.com/fabric-testbed/owl.git ~/owl
+cd ~/owl && python3 scripts/build_pyz.py   # writes dist/owl.pyz
 sudo install -m 755 dist/owl.pyz /usr/local/bin/owl
 owl --version
 ```

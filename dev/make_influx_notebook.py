@@ -60,7 +60,7 @@ code(r"""
 SLICE_NAME = "owl-influx"
 SITES = [None, None, None]        # e.g. ["FIU", "UCSD", "STAR"]; None = a random PTP-capable site
 IMAGE = "default_ubuntu_22"
-OWL_BRANCH = "owl2"
+OWL_BRANCH = "main"
 
 INFLUX_URL = "https://influx.example.org:8086"   # your InfluxDB: scheme://host:port only, no path
 INFLUX_ORG = "fabric"
