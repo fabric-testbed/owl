@@ -1,7 +1,7 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-22 (Step A done; Step C: jupyter-examples merged, new Artifact Manager version published, docs link fix in progress; Step D: mflib and MeasurementFramework PRs wait for Charles, probably until January)
+**Last updated:** 2026-12-22 (Step A done; Step C: jupyter-examples merged, new Artifact Manager version published, docs link fix merged; Step D: mflib and MeasurementFramework PRs wait for Charles, probably until January; fabric-docker-images PR open)
 
 ## Where we left off (2026-12-22)
 
@@ -13,21 +13,22 @@
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Waiting on others (2026-12-22):** Charles (`cscarp`) is probably out until January 2027. Neither PR is urgent.
+**Waiting on others (2026-12-22):** Charles (`cscarp`) is probably out until January 2027; his two PRs aren't urgent.
 
 | PR | What | Who |
 |---|---|---|
 | mflib#55 | remove `mflib/owl.py` and `owl_data.py` | Charles; ready to merge (jupyter-examples#360 is in) |
 | MeasurementFramework#148 | remove the stale bootstrap `service_scripts/owl.py` | Charles |
+| fabric-docker-images#139 | delete the v1 OWL Dockerfiles; README points to owl 2 | Michael Stealey (`mjstealey`) or Komal (`kthare10`); one should confirm Jenkins leaves the published images alone |
 
 **jupyter-examples#360 merged 2026-12-21**, including the KNIT6 move (#361, which Komal merged into #360's branch first). **Now:**
 - **Artifact Manager: done 2026-12-22.** The user published version 2026-12-22 and disabled the 2024 one; the download matches jupyter-examples `main`.
+- **Docs link fix: done**, documentation-v2-dev#34 merged 2026-12-22.
 - **In progress:**
-  - the docs link fix (`documentation-v2-dev`, branch `docs/owl-artifact`);
   - "Demos and Tutorials" artifact: a new version built from `main` is ready to upload (drops the KNIT7 OWL notebooks, adds KNIT6 and KNIT9), if the user has edit rights; its authors are Komal and Paul Ruth.
 - **On hold: the "Monitoring with MFLib Examples" artifact** (see Step C).
 
-**Next for Claude:** retire the OWL folders in `fabric-docker-images` (Step D); then Step B (dashboard). Step A is done. **Way of working (2026-12-21):** a feature branch in every repo; get the user's approval before each important change and before each commit.
+**Next for Claude:** Step B (dashboard). Step D is waiting only on its three PRs. Step A is done. **Way of working (2026-12-21):** a feature branch in every repo; get the user's approval before each important change and before each commit.
 
 **FABRIC tests (all done):**
 1. ~~Rerun the two-node notebook.~~ Done 2026-12-16 (FIU ↔ UCSD): hw, sw and the daemon's clock check all work. See "Third FABRIC run".
@@ -129,7 +130,7 @@ As in "Repo 2" and the Phase 3 checklist:
 - **Done 2026-12-21 (PRs open, reviewer Charles Carpenter, `cscarp`, who maintains both repos):**
   - **mflib#55** (branch `remove-owl`) deletes `mflib/owl.py` and `owl_data.py`. Nothing else in mflib imports them, and they have no docs page. Dependencies are unchanged (`scapy` and `pandas` are also used by `mf_timestamp.py`). Its prerequisite, jupyter-examples#360, is merged. Charles is preparing mflib 1.1.0 on `dec26changes`, which doesn't touch OWL.
   - **MeasurementFramework#148** (branch `remove-owl`) deletes `service_scripts/owl.py`. `setup_service_dirs.py` runs every `service_scripts/*.py` on meas-node setup, and this one copied from `user_services/owl/`, which no longer exists. (`meas_node_binaries.tgz` only matches "owl" in `lowlydba`; it has nothing of OWL's.)
-- **Still to do:** retire the OWL folders in `fabric-docker-images`. The images already on Docker Hub stay, so pinned users keep working.
+- **`fabric-docker-images`: PR #139 open 2026-12-22** (branch `retire-owl-v1`, from `master`): deletes the 11 v1 Dockerfiles and replaces `owl/README.md` with a "v1 retired" note. The images already on Docker Hub stay, so pinned users keep working.
 
 ### Decisions to make
 
@@ -549,7 +550,8 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 - [x] Documentation page for owl2 in `documentation-v2-dev` (Step C): PR #32 merged (2026-12-21); also drops OWL from the PTP and MFLib pages
 - [x] Sample notebook in `jupyter-examples` and the v1 notebooks retired (Step C): PR #360 merged (2026-12-21)
 - [x] New version of the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (Step C): published 2026-12-22, 2024 version disabled
-- [ ] Docs link fix for the artifact (`documentation-v2-dev`), and a new "Demos and Tutorials" version without the v1 OWL notebooks (Step C)
+- [x] Docs link fix for the artifact (Step C): documentation-v2-dev#34 merged 2026-12-22
+- [ ] New "Demos and Tutorials" version without the v1 OWL notebooks (Step C)
 - [ ] "Monitoring with MFLib Examples" artifact without the v1 OWL notebooks (Step C): on hold until the rest of MFLib catches up
-- [ ] Service module (Step D): remove MFLib's OWL support (mflib#55) and the MF bootstrap script (MeasurementFramework#148), both open 2026-12-21; retire the Docker image folders in `fabric-docker-images`
+- [ ] Service module (Step D): remove MFLib's OWL support (mflib#55) and the MF bootstrap script (MeasurementFramework#148), both open 2026-12-21; retire the Docker image folders (fabric-docker-images#139, open 2026-12-22)
 - [x] KNIT6 moved to `public_demos` (jupyter-examples#361, merged 2026-12-21 with #360)
