@@ -1,9 +1,9 @@
 # owl2 — Architecture & Implementation Plan
 
 **Created:** 2026-11-24
-**Last updated:** 2026-12-21 (Step A done; Steps C and D: PRs open in jupyter-examples, mflib and MeasurementFramework, waiting on reviewers; see "Waiting on others")
+**Last updated:** 2026-12-22 (Step A done; Step C: jupyter-examples merged, new Artifact Manager version published, docs link fix in progress; Step D: mflib and MeasurementFramework PRs wait for Charles, probably until January)
 
-## Where we left off (2026-12-21)
+## Where we left off (2026-12-22)
 
 **State.**
 - **owl2 is on `main`** (2026-12-21, PR #14, merge commit `744e325`). Docs and notebooks clone `main`; the wiki links to `main`. `v2.0.0` is not tagged yet.
@@ -13,21 +13,19 @@
 - **User docs:** `docs/fabric.md` and the user notebook `examples/fabric_two_node.ipynb` (2026-12-17). The notebook ran on FABRIC (TOKY ↔ AMST) and found a real 8 ms route asymmetry on FABNetv4. See "Fourth FABRIC run".
 - **The dashboard redesign is a tentative plan with a mockup:** `latency-dashboard/.claude/dashboard-redesign-plan.md` on branch `dev`, which may still be uncommitted. The branch has no upstream yet.
 
-**Waiting on others (2026-12-21):**
+**Waiting on others (2026-12-22):** Charles (`cscarp`) is probably out until January 2027. Neither PR is urgent.
 
 | PR | What | Who |
 |---|---|---|
-| jupyter-examples#360 | owl2 notebook in `complex_recipes/owl`; v1 OWL notebooks removed | anyone (needs one approval) |
-| jupyter-examples#361 | move `mflib/KNIT6` to `public_demos/KNIT6` | Komal (`kthare10`) decides; stacked on #360 |
-| mflib#55 | remove `mflib/owl.py` and `owl_data.py` | Charles (`cscarp`); merge after #360 |
-| MeasurementFramework#148 | remove the stale bootstrap `service_scripts/owl.py` | Charles (`cscarp`) |
+| mflib#55 | remove `mflib/owl.py` and `owl_data.py` | Charles; ready to merge (jupyter-examples#360 is in) |
+| MeasurementFramework#148 | remove the stale bootstrap `service_scripts/owl.py` | Charles |
 
-**When #360 merges:**
-- **Retarget #361 to `main`** if GitHub didn't (it only does when #360's branch is deleted).
-- **The user uploads the Artifact Manager version** (see Step C).
-- **Then Claude does two things:**
-  - the docs link fix;
-  - a draft note asking Komal to republish the "Monitoring with MFLib Examples" and "Demos and Tutorials" artifacts.
+**jupyter-examples#360 merged 2026-12-21**, including the KNIT6 move (#361, which Komal merged into #360's branch first). **Now:**
+- **Artifact Manager: done 2026-12-22.** The user published version 2026-12-22 and disabled the 2024 one; the download matches jupyter-examples `main`.
+- **In progress:**
+  - the docs link fix (`documentation-v2-dev`, branch `docs/owl-artifact`);
+  - "Demos and Tutorials" artifact: a new version built from `main` is ready to upload (drops the KNIT7 OWL notebooks, adds KNIT6 and KNIT9), if the user has edit rights; its authors are Komal and Paul Ruth.
+- **On hold: the "Monitoring with MFLib Examples" artifact** (see Step C).
 
 **Next for Claude:** retire the OWL folders in `fabric-docker-images` (Step D); then Step B (dashboard). Step A is done. **Way of working (2026-12-21):** a feature branch in every repo; get the user's approval before each important change and before each commit.
 
@@ -110,13 +108,14 @@ As in "Repo 2" and the Phase 3 checklist:
   - **Decided (2026-12-21): OWL is kept apart from the docs site's PTP Timestamping page.** Someone else wrote that page and its PTP setup (install `linuxptp` yourself), which conflicts with owl's guide (the `fabric-testbed/ptp` playbook; a pre-installed `ptp4l` breaks it). So the PTP page no longer mentions OWL, and the OWL page links to owl's own PTP section instead. The user will ask the PTP page's author whether they'd change it; don't edit that page's instructions.
   - **Decided (2026-12-21): OWL removed from the MFLib pages** (MFLib Overview, Prometheus & Grafana related pages, glossary MF entry), in the same PR. See Step D.
 - **Sample notebook:** `examples/fabric_two_node.ipynb` (cloning `main`). **Decided (2026-12-21): both `jupyter-examples` and the Artifact Manager.**
-  - **`jupyter-examples`: PR #360** (branch `feature/owl2-notebook`), open 2026-12-21; needs someone else's approval. `complex_recipes/owl/owl.ipynb` is now a **full copy** of owl's notebook (name kept, so links still work), with a note in its first cell that the latest version lives in the owl repo (copied from owl `44f8f0d`). **When owl's notebook changes, re-copy it there.**
+  - **`jupyter-examples`: PR #360** (branch `feature/owl2-notebook`), merged 2026-12-21. `complex_recipes/owl/owl.ipynb` is now a **full copy** of owl's notebook (name kept, so links still work), with a note in its first cell that the latest version lives in the owl repo (copied from owl `44f8f0d`). **When owl's notebook changes, re-copy it there.**
   - **Artifact Manager** (`artifacts.fabric-testbed.net`; the portal's Artifacts page is a front end to it). The artifact "One-Way Latency (OWL) Measurements" (`d7e7584b-3a2a-455b-8005-c420e604e7ec`) was created by Komal Thareja on 2024-09-12 in the project "FABRIC Tutorials", with the user as co-author; it has one version (2024-09-12, v1, 375 downloads). `jupyter-examples/artifacts.json` only records which folder matches which artifact: nothing syncs it, and Komal uploads new versions by hand.
-    - **Decided (2026-12-21): upload the `jupyter-examples` folder as a new version of the same artifact; don't delete the artifact** (its UUID is linked from the docs and elsewhere, and its history stays). After #360 merges, the user: (1) uploads `fabric_examples/complex_recipes/owl` from `main` as a new version; (2) sets the short description from `artifacts.json`; (3) retires the 2024 version if the site allows it (the API tracks active and retired versions).
-    - **Then:** (4) a docs PR in `documentation-v2-dev`: the OWL page links this artifact under "Earlier version" as v1; move it to "Get started" as the ready-to-run notebook. (5) Ask Komal to republish "Monitoring with MFLib Examples" (`mflib` folder) and "Demos and Tutorials" (`public_demos`), which still contain the v1 OWL notebooks.
+    - **Decided (2026-12-21): upload the `jupyter-examples` folder as a new version of the same artifact; don't delete the artifact** (its UUID is linked from the docs and elsewhere, and its history stays). **Done 2026-12-22:** the user uploaded `fabric_examples/complex_recipes/owl` from `main` as version 2026-12-22 (an `owl.tgz` containing `owl/owl.ipynb`), updated the description, and disabled the 2024 version.
+    - **Then:** (4) a docs PR in `documentation-v2-dev`: the OWL page links this artifact under "Earlier version" as v1; move it to "Get started" as the ready-to-run notebook. (5) Publish a new version of "Demos and Tutorials" (`public_demos`), whose 2024 version still contains the v1 KNIT7 OWL notebooks.
+    - **Decided (2026-12-22): leave "Monitoring with MFLib Examples" alone until the rest of MFLib catches up.** It still contains `run_owl.ipynb` and the `KNIT6_owl*` notebooks. **Don't upload `fabric_examples/mflib` from `main` over it:** the published 2026-06-08 version has changes that `jupyter-examples` lacks (setup code in `prepare_a_slice`, `instrumentize_a_slice` and `prometheus_grafana`; a "currently not working" warning in `prepare_a_slice_via_images`; `START-HERE.ipynb`). Charles should know that `jupyter-examples` is behind.
     - **Later option:** the Artifact Manager can link an artifact to a public GitHub repo and import its releases or tags as versions (by hand or from GitHub Actions). Once owl is tagged (`v2.0.0`), the artifact could import owl's releases instead, so the notebook can't drift. Not decided.
 - **v1 notebooks retired in #360:** deleted `mflib/run_owl.ipynb`, the five `mflib/KNIT6/KNIT6_owl*` notebooks and `public_demos/KNIT7/one_way_latency_measurements/`; indexes, `artifacts.json` and `prepare_a_ptp_enabled_slice.ipynb` no longer point at v1. **Decided (2026-12-21): delete, don't mark "OBSOLETE"**: a banner doesn't reach readers or LLMs that see only part of a notebook, and the notebooks would break once MFLib's OWL support is gone. For the record, the KNIT6 and KNIT7 indexes keep one line linking to the notebooks as archived at jupyter-examples `123f0a8`.
-  - The user's old PR jupyter-examples#336 (v1 fix, plus moving `mflib/KNIT6` to `public_demos/KNIT6`) was closed as superseded; its `owl` branch still exists. The KNIT6 move became its own PR, jupyter-examples#361 (2026-12-21): stacked on #360, with `copier.py` and the MFLib and demos indexes fixed, and Komal to decide.
+  - The user's old PR jupyter-examples#336 (v1 fix, plus moving `mflib/KNIT6` to `public_demos/KNIT6`) was closed as superseded; its `owl` branch still exists. The KNIT6 move became its own PR, jupyter-examples#361 (2026-12-21): stacked on #360, with `copier.py` and the MFLib and demos indexes fixed, and merged by Komal into #360's branch, so it reached `main` with #360.
 - **Doesn't depend on the dashboard:** the notebook and docs cover `owl ping` between a user's own VMs. The page could mention the dashboard once it exists.
 
 ### Step D: service module
@@ -128,7 +127,7 @@ As in "Repo 2" and the Phase 3 checklist:
   - `mflib/mflib/owl.py` and `owl_data.py`, which run the Docker image with hardcoded paths, IPv4 and the `rocky` user;
   - the `fabrictestbed/owl` Docker image.
 - **Done 2026-12-21 (PRs open, reviewer Charles Carpenter, `cscarp`, who maintains both repos):**
-  - **mflib#55** (branch `remove-owl`) deletes `mflib/owl.py` and `owl_data.py`. Nothing else in mflib imports them, and they have no docs page. Dependencies are unchanged (`scapy` and `pandas` are also used by `mf_timestamp.py`). Merge after jupyter-examples#360. Charles is preparing mflib 1.1.0 on `dec26changes`, which doesn't touch OWL.
+  - **mflib#55** (branch `remove-owl`) deletes `mflib/owl.py` and `owl_data.py`. Nothing else in mflib imports them, and they have no docs page. Dependencies are unchanged (`scapy` and `pandas` are also used by `mf_timestamp.py`). Its prerequisite, jupyter-examples#360, is merged. Charles is preparing mflib 1.1.0 on `dec26changes`, which doesn't touch OWL.
   - **MeasurementFramework#148** (branch `remove-owl`) deletes `service_scripts/owl.py`. `setup_service_dirs.py` runs every `service_scripts/*.py` on meas-node setup, and this one copied from `user_services/owl/`, which no longer exists. (`meas_node_binaries.tgz` only matches "owl" in `lowlydba`; it has nothing of OWL's.)
 - **Still to do:** retire the OWL folders in `fabric-docker-images`. The images already on Docker Hub stay, so pinned users keep working.
 
@@ -548,7 +547,9 @@ First run of the user notebook `examples/fabric_two_node.ipynb` (owl built from 
 ### Phase 4: integration and cleanup
 - [ ] Portal/LoomAI hook calling `/api/v1/latest`
 - [x] Documentation page for owl2 in `documentation-v2-dev` (Step C): PR #32 merged (2026-12-21); also drops OWL from the PTP and MFLib pages
-- [ ] Sample notebook in `jupyter-examples` and the v1 notebooks retired (Step C): PR #360 open (2026-12-21)
-- [ ] New version of the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (Step C), after #360 merges: user uploads the folder, updates the description, retires the 2024 version; then the docs link fix and asking Komal to republish the MFLib and Demos artifacts
+- [x] Sample notebook in `jupyter-examples` and the v1 notebooks retired (Step C): PR #360 merged (2026-12-21)
+- [x] New version of the Artifact Manager artifact "One-Way Latency (OWL) Measurements" (Step C): published 2026-12-22, 2024 version disabled
+- [ ] Docs link fix for the artifact (`documentation-v2-dev`), and a new "Demos and Tutorials" version without the v1 OWL notebooks (Step C)
+- [ ] "Monitoring with MFLib Examples" artifact without the v1 OWL notebooks (Step C): on hold until the rest of MFLib catches up
 - [ ] Service module (Step D): remove MFLib's OWL support (mflib#55) and the MF bootstrap script (MeasurementFramework#148), both open 2026-12-21; retire the Docker image folders in `fabric-docker-images`
-- [ ] KNIT6 moved to `public_demos` (jupyter-examples#361, Komal to decide)
+- [x] KNIT6 moved to `public_demos` (jupyter-examples#361, merged 2026-12-21 with #360)
